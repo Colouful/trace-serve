@@ -131,27 +131,26 @@ export class AuthService {
 
       // 字段映射：CAS 返回的字段 -> 本地 user 表字段
       const username: string = data?.username;
-      // CAS 角色映射：优先使用 role_code，如果没有则使用 role，最后默认使用 USER
-      // 注意：CAS 返回的角色可能需要映射到系统角色（如 'admin' -> 'admin', 'User' -> 'user'）
-      const casRole: string = data?.role_code || data?.role || '';
+      // CAS 返回的 role_code 直接使用，对应系统角色：admin、user、view-only
+      // 如果 CAS 没有返回 role_code 或 role_code 不在系统支持的角色列表中，默认使用 user
+      const casRoleCode: string = data?.role_code || '';
       let role: string = ROLES.USER; // 默认角色为普通用户
 
-      // 如果 CAS 返回了角色，尝试映射到系统角色
-      if (casRole) {
-        const normalizedRole = casRole.toLowerCase().trim();
-        // 角色映射：将 CAS 返回的角色映射到系统角色
-        if (normalizedRole === 'admin' || normalizedRole === 'administrator') {
+      // 如果 CAS 返回了 role_code，验证是否为系统支持的角色
+      if (casRoleCode) {
+        const normalizedRole = casRoleCode.toLowerCase().trim();
+        // 系统支持的用户级角色：admin、user、view-only
+        if (normalizedRole === 'admin') {
           role = ROLES.ADMIN;
-        } else if (normalizedRole === 'user' || normalizedRole === '普通用户') {
+        } else if (normalizedRole === 'user') {
           role = ROLES.USER;
         } else if (
           normalizedRole === 'view-only' ||
-          normalizedRole === 'viewonly' ||
-          normalizedRole === '只读用户'
+          normalizedRole === 'viewonly'
         ) {
           role = ROLES.VIEW_ONLY;
         } else {
-          // 如果角色不在映射表中，默认使用 USER
+          // 如果 CAS 返回的角色不在系统支持的角色列表中，默认使用 USER
           role = ROLES.USER;
         }
       }
@@ -187,28 +186,25 @@ export class AuthService {
         });
         user = await this.userRepository.save(user);
       } else {
-        // 用户已存在，同步更新用户信息（确保本地数据与 CAS 保持一致）
+        // 用户已存在，每次登录都同步更新用户信息（确保本地数据与 CAS 保持一致）
         // 注意：只更新可能变化的字段，不更新密码和创建时间
         const updateData: Partial<User> = {};
 
-        // 如果 CAS 返回了 role，且与本地不一致，则更新
-        if (role && user.role !== role) {
-          updateData.role = role;
-        }
+        // 每次登录都同步更新角色（CAS 返回的 role_code）
+        // 即使角色相同也更新，确保权限信息始终与 CAS 同步
+        updateData.role = role;
 
         // 如果 CAS 返回了 displayName，且与本地不一致，则更新
         if (displayName && user.displayName !== displayName) {
           updateData.displayName = displayName;
         }
 
-        // 如果有需要更新的字段，执行更新
-        if (Object.keys(updateData).length > 0) {
-          await this.userRepository.update({ id: user.id }, updateData);
-          // 重新查询以获取最新数据
-          user = await this.userRepository.findOne({
-            where: { id: user.id },
-          });
-        }
+        // 执行更新（每次登录都会更新角色信息）
+        await this.userRepository.update({ id: user.id }, updateData);
+        // 重新查询以获取最新数据
+        user = await this.userRepository.findOne({
+          where: { id: user.id },
+        });
       }
 
       // 走现有登录流程（生成token、返回用户信息）

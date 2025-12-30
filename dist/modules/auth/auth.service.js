@@ -109,19 +109,18 @@ let AuthService = class AuthService {
                 throw new common_1.HttpException(`CAS 登录失败: ${(data?.msg || '未授权').toString()}`, 200);
             }
             const username = data?.username;
-            const casRole = data?.role_code || data?.role || '';
+            const casRoleCode = data?.role_code || '';
             let role = Roles_1.ROLES.USER;
-            if (casRole) {
-                const normalizedRole = casRole.toLowerCase().trim();
-                if (normalizedRole === 'admin' || normalizedRole === 'administrator') {
+            if (casRoleCode) {
+                const normalizedRole = casRoleCode.toLowerCase().trim();
+                if (normalizedRole === 'admin') {
                     role = Roles_1.ROLES.ADMIN;
                 }
-                else if (normalizedRole === 'user' || normalizedRole === '普通用户') {
+                else if (normalizedRole === 'user') {
                     role = Roles_1.ROLES.USER;
                 }
                 else if (normalizedRole === 'view-only' ||
-                    normalizedRole === 'viewonly' ||
-                    normalizedRole === '只读用户') {
+                    normalizedRole === 'viewonly') {
                     role = Roles_1.ROLES.VIEW_ONLY;
                 }
                 else {
@@ -157,18 +156,14 @@ let AuthService = class AuthService {
             }
             else {
                 const updateData = {};
-                if (role && user.role !== role) {
-                    updateData.role = role;
-                }
+                updateData.role = role;
                 if (displayName && user.displayName !== displayName) {
                     updateData.displayName = displayName;
                 }
-                if (Object.keys(updateData).length > 0) {
-                    await this.userRepository.update({ id: user.id }, updateData);
-                    user = await this.userRepository.findOne({
-                        where: { id: user.id },
-                    });
-                }
+                await this.userRepository.update({ id: user.id }, updateData);
+                user = await this.userRepository.findOne({
+                    where: { id: user.id },
+                });
             }
             const loginResult = await this.login(user);
             return {
