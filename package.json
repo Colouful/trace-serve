@@ -11,8 +11,8 @@
     "start": "nest start",
     "start:debug": "nest start --debug --watch",
     "start:dev": "cross-env SPEED_ENV=dev nest start --watch",
-    "start:pre": "cross-env SPEED_ENV=pre node dist/src/main.js",
-    "start:prod": "cross-env SPEED_ENV=prod node dist/src/main.js"
+    "start:pre": "cross-env SPEED_ENV=pre node dist/main.js",
+    "start:prod": "cross-env SPEED_ENV=prod node dist/main.js"
   },
   "dependencies": {
     "@nestjs/cache-manager": "^2.2.1",
