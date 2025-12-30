@@ -1,0 +1,6 @@
+---
+description: 
+globs: 
+alwaysApply: false
+---
+构建数据库语法时，请使用typeorm.js实现对应sql的操作。typeorm.js 已安装。

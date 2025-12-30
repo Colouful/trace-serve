@@ -1,0 +1,1265 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, DataSource } from 'typeorm';
+import { WebsiteEvent } from '../../entities/website-event.entity';
+import { Session } from '../../entities/session.entity';
+import { EventData } from '../../entities/event-data.entity';
+import { SessionData } from '../../entities/session-data.entity';
+import { subMinutes } from '../../common/utils/date-fns.util';
+import { EVENT_TYPE } from '../../constant/EventTypes';
+
+@Injectable()
+export class WebsitesAnalyticsService {
+  constructor(
+    @InjectRepository(WebsiteEvent)
+    private websiteEventRepository: Repository<WebsiteEvent>,
+    @InjectRepository(Session)
+    private sessionRepository: Repository<Session>,
+    @InjectRepository(EventData)
+    private eventDataRepository: Repository<EventData>,
+    @InjectRepository(SessionData)
+    private sessionDataRepository: Repository<SessionData>,
+    private dataSource: DataSource,
+  ) {}
+
+  async getActiveVisitors(websiteId: string) {
+    const startDate = subMinutes(new Date(), 5);
+
+    const result = await this.websiteEventRepository
+      .createQueryBuilder('event')
+      .select('COUNT(DISTINCT event.session_id)', 'visitors')
+      .where('event.website_id = :websiteId', { websiteId })
+      .andWhere('event.created_at >= :startDate', { startDate })
+      .getRawOne();
+
+    return result || { visitors: 0 };
+  }
+
+  async getPageviewStats(
+    websiteId: string,
+    startDate: Date,
+    endDate: Date,
+    unit: string = 'day',
+  ) {
+    // 简化的日期格式化函数
+    let dateFormat = '';
+    switch (unit) {
+      case 'minute':
+        dateFormat = "DATE_FORMAT(event.created_at, '%Y-%m-%d %H:%i:00')";
+        break;
+      case 'hour':
+        dateFormat = "DATE_FORMAT(event.created_at, '%Y-%m-%d %H:00:00')";
+        break;
+      case 'day':
+        dateFormat = "DATE_FORMAT(event.created_at, '%Y-%m-%d')";
+        break;
+      case 'month':
+        dateFormat = "DATE_FORMAT(event.created_at, '%Y-%m')";
+        break;
+      default:
+        dateFormat = "DATE_FORMAT(event.created_at, '%Y-%m-%d')";
+    }
+
+    const results = await this.websiteEventRepository
+      .createQueryBuilder('event')
+      .select(dateFormat, 'x')
+      .addSelect('COUNT(*)', 'y')
+      .where('event.website_id = :websiteId', { websiteId })
+      .andWhere('event.created_at BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      })
+      .andWhere('event.event_type != :eventType', { eventType: 2 })
+      .groupBy('x')
+      .orderBy('x', 'ASC')
+      .getRawMany();
+
+    return results.map((r: any) => ({ x: r.x, y: Number(r.y) }));
+  }
+
+  async getSessionStats(
+    websiteId: string,
+    startDate: Date,
+    endDate: Date,
+    unit: string = 'day',
+  ) {
+    let dateFormat = '';
+    switch (unit) {
+      case 'minute':
+        dateFormat = "DATE_FORMAT(event.created_at, '%Y-%m-%d %H:%i:00')";
+        break;
+      case 'hour':
+        dateFormat = "DATE_FORMAT(event.created_at, '%Y-%m-%d %H:00:00')";
+        break;
+      case 'day':
+        dateFormat = "DATE_FORMAT(event.created_at, '%Y-%m-%d')";
+        break;
+      case 'month':
+        dateFormat = "DATE_FORMAT(event.created_at, '%Y-%m')";
+        break;
+      default:
+        dateFormat = "DATE_FORMAT(event.created_at, '%Y-%m-%d')";
+    }
+
+    const results = await this.websiteEventRepository
+      .createQueryBuilder('event')
+      .select(dateFormat, 'x')
+      .addSelect('COUNT(DISTINCT event.session_id)', 'y')
+      .where('event.website_id = :websiteId', { websiteId })
+      .andWhere('event.created_at BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      })
+      .andWhere('event.event_type != :eventType', { eventType: 2 })
+      .groupBy('x')
+      .orderBy('x', 'ASC')
+      .getRawMany();
+
+    return results.map((r: any) => ({ x: r.x, y: Number(r.y) }));
+  }
+
+  async getValues(
+    websiteId: string,
+    column: string,
+    startDate: Date,
+    endDate: Date,
+    search?: string,
+  ) {
+    // SESSION_COLUMNS 是需要从 session 表获取的字段
+    const SESSION_COLUMNS = [
+      'browser',
+      'os',
+      'device',
+      'screen',
+      'language',
+      'country',
+      'city',
+      'region',
+    ];
+
+    // 判断字段是否来自 session 表
+    const isSessionColumn = SESSION_COLUMNS.includes(column);
+
+    // 将实体属性名映射到数据库列名
+    const columnMap: Record<string, string> = {
+      referrerDomain: 'referrer_domain',
+      urlPath: 'url_path',
+      urlQuery: 'url_query',
+      referrerPath: 'referrer_path',
+      referrerQuery: 'referrer_query',
+      pageTitle: 'page_title',
+      eventType: 'event_type',
+      eventName: 'event_name',
+      websiteId: 'website_id',
+      sessionId: 'session_id',
+      visitId: 'visit_id',
+      createdAt: 'created_at',
+      hostname: 'hostname',
+      tag: 'tag',
+    };
+    const dbColumn = columnMap[column] || column;
+
+    // 构建字段选择：如果字段来自 session 表，使用 session.column，否则使用 website_event.column
+    const selectColumn = isSessionColumn
+      ? `session.${dbColumn}`
+      : `website_event.${dbColumn}`;
+
+    // 构建查询：使用原始 SQL，因为需要 JOIN session 表
+    let excludeDomain = '';
+    if (column === 'referrer_domain' || column === 'referrerDomain') {
+      excludeDomain =
+        "AND website_event.referrer_domain != website_event.hostname AND website_event.referrer_domain != ''";
+    }
+
+    let searchCondition = '';
+    const queryParams: any[] = [websiteId, startDate, endDate];
+
+    if (search) {
+      searchCondition = `AND ${selectColumn} LIKE ?`;
+      queryParams.push(`%${search}%`);
+    }
+
+    // 构建 JOIN 子句：如果字段来自 session 表，需要 JOIN session
+    const joinClause = isSessionColumn
+      ? 'INNER JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
+      : '';
+
+    // 构建 SQL 查询
+    const query = `
+      SELECT ${selectColumn} as value, COUNT(*) as count
+      FROM website_event
+      ${joinClause}
+      WHERE website_event.website_id = ?
+        AND website_event.created_at BETWEEN ? AND ?
+        ${searchCondition}
+        ${excludeDomain}
+      GROUP BY value
+      ORDER BY count DESC
+      LIMIT 10
+    `;
+
+    // 执行查询
+    const results = await this.dataSource.query(query, queryParams);
+
+    return results.map((r: any) => ({
+      value: r.value,
+      count: Number(r.count),
+    }));
+  }
+
+  async getWebsiteSessions(
+    websiteId: string,
+    startDate: Date,
+    endDate: Date,
+    page: number = 1,
+    pageSize: number = 20,
+    search?: string,
+  ) {
+    const queryBuilder = this.websiteEventRepository
+      .createQueryBuilder('event')
+      .select([
+        'session.id as id',
+        'session.websiteId as websiteId',
+        'event.hostname as hostname',
+        'session.browser as browser',
+        'session.os as os',
+        'session.device as device',
+        'session.screen as screen',
+        'session.language as language',
+        'session.country as country',
+        'session.region as region',
+        'session.city as city',
+        'MIN(event.createdAt) as firstAt',
+        'MAX(event.createdAt) as lastAt',
+        'COUNT(DISTINCT event.visitId) as visits',
+        'SUM(CASE WHEN event.eventType = 1 THEN 1 ELSE 0 END) as views',
+        'MAX(event.createdAt) as createdAt',
+      ])
+      .innerJoin(
+        'session',
+        'session',
+        'session.id = event.sessionId AND session.websiteId = event.websiteId',
+      )
+      .where('event.websiteId = :websiteId', { websiteId })
+      .andWhere('event.createdAt BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      });
+
+    if (search) {
+      queryBuilder.andWhere(
+        '(session.distinctId LIKE :search OR session.city LIKE :search OR session.browser LIKE :search OR session.os LIKE :search OR session.device LIKE :search)',
+        { search: `%${search}%` },
+      );
+    }
+
+    queryBuilder
+      .groupBy('session.id')
+      .addGroupBy('session.websiteId')
+      .addGroupBy('event.hostname')
+      .addGroupBy('session.browser')
+      .addGroupBy('session.os')
+      .addGroupBy('session.device')
+      .addGroupBy('session.screen')
+      .addGroupBy('session.language')
+      .addGroupBy('session.country')
+      .addGroupBy('session.region')
+      .addGroupBy('session.city')
+      .orderBy('MAX(event.createdAt)', 'DESC');
+
+    const skip = (page - 1) * pageSize;
+    queryBuilder.skip(skip).take(pageSize);
+
+    const [data, count] = await Promise.all([
+      queryBuilder.getRawMany(),
+      queryBuilder.getCount(),
+    ]);
+
+    return {
+      data,
+      count,
+      page,
+      pageSize,
+    };
+  }
+
+  async getWebsiteSession(websiteId: string, sessionId: string) {
+    const result = await this.websiteEventRepository
+      .createQueryBuilder('event')
+      .select([
+        'session.id as id',
+        'session.distinctId as distinctId',
+        'session.websiteId as websiteId',
+        'session.browser as browser',
+        'session.os as os',
+        'session.device as device',
+        'session.screen as screen',
+        'session.language as language',
+        'session.country as country',
+        'session.region as region',
+        'session.city as city',
+        'MIN(event.createdAt) as firstAt',
+        'MAX(event.createdAt) as lastAt',
+        'COUNT(DISTINCT event.visitId) as visits',
+        'SUM(CASE WHEN event.eventType = 1 THEN 1 ELSE 0 END) as views',
+        'SUM(CASE WHEN event.eventType = 2 THEN 1 ELSE 0 END) as events',
+        'TIMESTAMPDIFF(SECOND, MIN(event.createdAt), MAX(event.createdAt)) as totaltime',
+      ])
+      .innerJoin(
+        'session',
+        'session',
+        'session.id = event.sessionId AND session.websiteId = event.websiteId',
+      )
+      .where('event.websiteId = :websiteId', { websiteId })
+      .andWhere('event.sessionId = :sessionId', { sessionId })
+      .groupBy('session.id')
+      .addGroupBy('session.distinctId')
+      .addGroupBy('session.websiteId')
+      .addGroupBy('session.browser')
+      .addGroupBy('session.os')
+      .addGroupBy('session.device')
+      .addGroupBy('session.screen')
+      .addGroupBy('session.language')
+      .addGroupBy('session.country')
+      .addGroupBy('session.region')
+      .addGroupBy('session.city')
+      .getRawOne();
+
+    return result || null;
+  }
+
+  async getWebsiteEvents(
+    websiteId: string,
+    startDate: Date,
+    endDate: Date,
+    page: number = 1,
+    pageSize: number = 20,
+    search?: string,
+    eventType?: number,
+  ) {
+    const queryBuilder = this.websiteEventRepository
+      .createQueryBuilder('event')
+      .select([
+        'event.event_id as id',
+        'event.website_id as websiteId',
+        'event.session_id as sessionId',
+        'event.created_at as createdAt',
+        'event.hostname as hostname',
+        'event.url_path as urlPath',
+        'event.url_query as urlQuery',
+        'event.referrer_path as referrerPath',
+        'event.referrer_query as referrerQuery',
+        'event.referrer_domain as referrerDomain',
+        'session.country as country',
+        'session.city as city',
+        'session.device as device',
+        'session.os as os',
+        'session.browser as browser',
+        'event.page_title as pageTitle',
+        'event.event_type as eventType',
+        'event.event_name as eventName',
+      ])
+      .leftJoin(
+        'session',
+        'session',
+        'session.session_id = event.session_id AND session.website_id = event.website_id',
+      )
+      .where('event.website_id = :websiteId', { websiteId })
+      .andWhere('event.created_at BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      });
+
+    // 根据 eventType 过滤：1 = 浏览量（pageview），2 = 行为事件（custom event）
+    if (eventType !== undefined) {
+      queryBuilder.andWhere('event.event_type = :eventType', {
+        eventType: Number(eventType),
+      });
+    }
+
+    if (search) {
+      if (eventType !== undefined) {
+        // 如果指定了 eventType，根据类型搜索对应字段
+        if (eventType === EVENT_TYPE.CUSTOM_EVENT) {
+          queryBuilder.andWhere('event.event_name LIKE :search', {
+            search: `%${search}%`,
+          });
+        } else if (eventType === EVENT_TYPE.PAGE_VIEW) {
+          queryBuilder.andWhere('event.url_path LIKE :search', {
+            search: `%${search}%`,
+          });
+        }
+      } else {
+        // 如果没有指定 eventType，搜索所有类型
+        queryBuilder.andWhere(
+          '((event.event_name LIKE :search AND event.event_type = :eventType) OR (event.url_path LIKE :search AND event.event_type = :pageViewType))',
+          {
+            search: `%${search}%`,
+            eventType: EVENT_TYPE.CUSTOM_EVENT,
+            pageViewType: EVENT_TYPE.PAGE_VIEW,
+          },
+        );
+      }
+    }
+
+    queryBuilder.orderBy('event.created_at', 'DESC');
+
+    const skip = (page - 1) * pageSize;
+    queryBuilder.skip(skip).take(pageSize);
+
+    const [data, count] = await Promise.all([
+      queryBuilder.getRawMany(),
+      queryBuilder.getCount(),
+    ]);
+
+    // Check if events have data
+    const eventIds = data.map((e: any) => e.id);
+    if (eventIds.length > 0) {
+      const eventsWithData = await this.eventDataRepository
+        .createQueryBuilder('eventData')
+        .select('DISTINCT eventData.website_event_id', 'eventId')
+        .where('eventData.website_id = :websiteId', { websiteId })
+        .andWhere('eventData.website_event_id IN (:...eventIds)', { eventIds })
+        .getRawMany();
+
+      const hasDataSet = new Set(eventsWithData.map((e: any) => e.eventId));
+      data.forEach((event: any) => {
+        event.hasData = hasDataSet.has(event.id);
+      });
+    }
+
+    return {
+      data,
+      count,
+      page,
+      pageSize,
+    };
+  }
+
+  async getPageviewMetrics(
+    websiteId: string,
+    type: string,
+    startDate: Date,
+    endDate: Date,
+    limit: number = 500,
+    offset: number = 0,
+  ) {
+    // Map type to column
+    const columnMap: Record<string, string> = {
+      path: 'urlPath',
+      entry: 'urlPath',
+      exit: 'urlPath',
+      referrer: 'referrerDomain',
+      domain: 'referrerDomain',
+      hostname: 'hostname',
+      title: 'pageTitle',
+      query: 'urlQuery',
+    };
+
+    const column = columnMap[type] || type;
+    // 将实体属性名映射到数据库列名
+    const dbColumnMap: Record<string, string> = {
+      urlPath: 'url_path',
+      referrerDomain: 'referrer_domain',
+      pageTitle: 'page_title',
+      urlQuery: 'url_query',
+      hostname: 'hostname',
+    };
+    const dbColumn = dbColumnMap[column] || column;
+    let excludeDomain = '';
+
+    if (column === 'referrerDomain') {
+      excludeDomain =
+        "AND website_event.referrer_domain != website_event.hostname AND website_event.referrer_domain != ''";
+    }
+
+    // 处理 entry 和 exit 类型：需要使用子查询来找到每个 visit_id 的第一条或最后一条记录
+    if (type === 'entry' || type === 'exit') {
+      const order = type === 'entry' ? 'ASC' : 'DESC';
+      const orderClause =
+        order === 'ASC' ? 'MIN(created_at)' : 'MAX(created_at)';
+
+      // 构建 SQL 查询：使用子查询来找到每个 visit_id 的第一条或最后一条记录
+      // 使用 MIN/MAX 而不是窗口函数，兼容更多 MySQL 版本
+      const query = `
+        SELECT x.url_path as x,
+          COUNT(DISTINCT website_event.session_id) as y
+        FROM website_event
+        JOIN (
+          SELECT e1.visit_id, e1.url_path
+          FROM website_event e1
+          INNER JOIN (
+            SELECT visit_id, ${orderClause} as target_time
+            FROM website_event
+            WHERE website_id = ?
+              AND created_at BETWEEN ? AND ?
+              AND event_type != ?
+            GROUP BY visit_id
+          ) e2 ON e1.visit_id = e2.visit_id AND e1.created_at = e2.target_time
+          WHERE e1.website_id = ?
+            AND e1.created_at BETWEEN ? AND ?
+            AND e1.event_type != ?
+        ) x
+        ON x.visit_id = website_event.visit_id
+        WHERE website_event.website_id = ?
+          AND website_event.created_at BETWEEN ? AND ?
+          AND website_event.event_type != ?
+          ${excludeDomain}
+        GROUP BY x.url_path
+        ORDER BY y DESC
+        LIMIT ? OFFSET ?
+      `;
+
+      const queryParams = [
+        websiteId,
+        startDate,
+        endDate,
+        EVENT_TYPE.CUSTOM_EVENT,
+        websiteId,
+        startDate,
+        endDate,
+        EVENT_TYPE.CUSTOM_EVENT,
+        websiteId,
+        startDate,
+        endDate,
+        EVENT_TYPE.CUSTOM_EVENT,
+      ];
+
+      const results = await this.dataSource.query(query, [
+        ...queryParams,
+        limit,
+        offset,
+      ]);
+
+      return results.map((r: any) => ({ x: r.x, y: Number(r.y) }));
+    }
+
+    // 普通类型的查询
+    const queryBuilder = this.websiteEventRepository
+      .createQueryBuilder('event')
+      .select(`event.${dbColumn}`, 'x')
+      .addSelect('COUNT(DISTINCT event.session_id)', 'y')
+      .where('event.website_id = :websiteId', { websiteId })
+      .andWhere('event.created_at BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      })
+      .andWhere('event.event_type != :eventType', {
+        eventType: EVENT_TYPE.CUSTOM_EVENT,
+      });
+
+    if (excludeDomain) {
+      queryBuilder
+        .andWhere('event.referrer_domain != event.hostname')
+        .andWhere("event.referrer_domain != ''");
+    }
+
+    const results = await queryBuilder
+      .groupBy('x')
+      .orderBy('y', 'DESC')
+      .limit(limit)
+      .offset(offset)
+      .getRawMany();
+
+    return results.map((r: any) => ({ x: r.x, y: Number(r.y) }));
+  }
+
+  async getSessionMetrics(
+    websiteId: string,
+    type: string,
+    startDate: Date,
+    endDate: Date,
+    limit: number = 500,
+    offset: number = 0,
+  ) {
+    const columnMap: Record<string, string> = {
+      browser: 'browser',
+      os: 'os',
+      device: 'device',
+      screen: 'screen',
+      language: 'language',
+      country: 'country',
+      region: 'region',
+      city: 'city',
+    };
+
+    let column = columnMap[type] || type;
+
+    if (type === 'language') {
+      column = 'LOWER(LEFT(session.language, 2))';
+    } else {
+      // 使用 session 表的字段
+      column = `session.${column}`;
+    }
+
+    const queryBuilder = this.websiteEventRepository
+      .createQueryBuilder('event')
+      .select(column, 'x')
+      .addSelect('COUNT(DISTINCT event.session_id)', 'y')
+      .innerJoin(
+        'session',
+        'session',
+        'session.session_id = event.session_id AND session.website_id = event.website_id',
+      )
+      .where('event.website_id = :websiteId', { websiteId })
+      .andWhere('event.created_at BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      })
+      .andWhere('event.event_type != :eventType', {
+        eventType: EVENT_TYPE.CUSTOM_EVENT,
+      });
+
+    if (type === 'city' || type === 'region') {
+      queryBuilder
+        .addSelect('session.country', 'country')
+        .groupBy('session.country');
+    }
+
+    const results = await queryBuilder
+      .groupBy('x')
+      .orderBy('y', 'DESC')
+      .limit(limit)
+      .offset(offset)
+      .getRawMany();
+
+    return results.map((r: any) => ({
+      x: r.x,
+      y: Number(r.y),
+      ...(r.country && { country: r.country }),
+    }));
+  }
+
+  async getEventMetrics(
+    websiteId: string,
+    type: string,
+    startDate: Date,
+    endDate: Date,
+    limit: number = 500,
+    offset: number = 0,
+  ) {
+    const columnMap: Record<string, string> = {
+      event: 'event_name',
+      tag: 'tag',
+    };
+
+    const column = columnMap[type] || type;
+
+    const results = await this.websiteEventRepository
+      .createQueryBuilder('event')
+      .select(`event.${column}`, 'x')
+      .addSelect('COUNT(*)', 'y')
+      .where('event.website_id = :websiteId', { websiteId })
+      .andWhere('event.created_at BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      })
+      .andWhere('event.event_type = :eventType', {
+        eventType: EVENT_TYPE.CUSTOM_EVENT,
+      })
+      .groupBy('x')
+      .orderBy('y', 'DESC')
+      .limit(limit)
+      .offset(offset)
+      .getRawMany();
+
+    return results.map((r: any) => ({ x: r.x, y: Number(r.y) }));
+  }
+
+  async getWebsiteSessionStats(
+    websiteId: string,
+    startDate: Date,
+    endDate: Date,
+  ) {
+    const result = await this.websiteEventRepository
+      .createQueryBuilder('event')
+      .select('COUNT(*)', 'pageviews')
+      .addSelect('COUNT(DISTINCT event.session_id)', 'visitors')
+      .addSelect('COUNT(DISTINCT event.visit_id)', 'visits')
+      .addSelect('COUNT(DISTINCT session.country)', 'countries')
+      .addSelect(
+        'SUM(CASE WHEN event.event_type = 2 THEN 1 ELSE 0 END)',
+        'events',
+      )
+      .innerJoin(
+        'session',
+        'session',
+        'session.session_id = event.session_id AND session.website_id = event.website_id',
+      )
+      .where('event.website_id = :websiteId', { websiteId })
+      .andWhere('event.created_at BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      })
+      .getRawOne();
+
+    return {
+      pageviews: Number(result.pageviews) || 0,
+      visitors: Number(result.visitors) || 0,
+      visits: Number(result.visits) || 0,
+      countries: Number(result.countries) || 0,
+      events: Number(result.events) || 0,
+    };
+  }
+
+  async getWeeklyTraffic(websiteId: string, startDate: Date, endDate: Date) {
+    try {
+      // 获取每周流量数据（按星期和小时分组）
+      // 使用 DATE_FORMAT(..., '%w') 返回 0-6（0=Sunday, 6=Saturday），与老系统保持一致
+      // 使用 DATE_FORMAT(..., '%H') 返回 0-23 的小时
+      // 注意：GROUP BY 中不能使用别名，需要使用完整的表达式
+      const results = await this.dataSource.query(
+        `
+        SELECT
+          DATE_FORMAT(website_event.created_at, '%w') as dayOfWeek,
+          DATE_FORMAT(website_event.created_at, '%H') as hour,
+          COUNT(DISTINCT website_event.session_id) as value
+        FROM website_event
+        WHERE website_event.website_id = ?
+          AND website_event.event_type != ?
+          AND website_event.created_at BETWEEN ? AND ?
+        GROUP BY DATE_FORMAT(website_event.created_at, '%w'), DATE_FORMAT(website_event.created_at, '%H')
+        ORDER BY DATE_FORMAT(website_event.created_at, '%w') ASC, DATE_FORMAT(website_event.created_at, '%H') ASC
+        `,
+        [websiteId, EVENT_TYPE.CUSTOM_EVENT, startDate, endDate],
+      );
+
+      // 格式化为7天x24小时的数组
+      const days = [];
+      for (let i = 0; i < 7; i++) {
+        days.push([]);
+        for (let j = 0; j < 24; j++) {
+          const match = results.find(
+            (r: any) => Number(r.dayOfWeek) === i && Number(r.hour) === j,
+          );
+          days[i].push(match ? Number(match.value) : 0);
+        }
+      }
+
+      return days;
+    } catch (error) {
+      // 即使出错也返回空数组结构，确保前端能正常显示
+      const days = [];
+      for (let i = 0; i < 7; i++) {
+        days.push([]);
+        for (let j = 0; j < 24; j++) {
+          days[i].push(0);
+        }
+      }
+      return days;
+    }
+  }
+
+  async getSessionActivity(
+    websiteId: string,
+    sessionId: string,
+    startDate: Date,
+    endDate: Date,
+  ) {
+    const events = await this.websiteEventRepository
+      .createQueryBuilder('event')
+      .select([
+        'event.created_at as createdAt',
+        'event.url_path as urlPath',
+        'event.url_query as urlQuery',
+        'event.referrer_domain as referrerDomain',
+        'event.event_id as eventId',
+        'event.event_type as eventType',
+        'event.event_name as eventName',
+        'event.visit_id as visitId',
+      ])
+      .where('event.website_id = :websiteId', { websiteId })
+      .andWhere('event.session_id = :sessionId', { sessionId })
+      .andWhere('event.created_at BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      })
+      .orderBy('event.created_at', 'DESC')
+      .limit(500)
+      .getRawMany();
+
+    // Check if events have data
+    const eventIds = events.map((e: any) => e.eventId);
+    if (eventIds.length > 0) {
+      const eventsWithData = await this.eventDataRepository
+        .createQueryBuilder('eventData')
+        .select('DISTINCT eventData.website_event_id', 'eventId')
+        .where('eventData.website_id = :websiteId', { websiteId })
+        .andWhere('eventData.website_event_id IN (:...eventIds)', { eventIds })
+        .andWhere('eventData.created_at BETWEEN :startDate AND :endDate', {
+          startDate,
+          endDate,
+        })
+        .getRawMany();
+
+      const hasDataSet = new Set(eventsWithData.map((e: any) => e.eventId));
+      events.forEach((event: any) => {
+        event.hasData = hasDataSet.has(event.eventId);
+      });
+    }
+
+    return events;
+  }
+
+  async getSessionData(websiteId: string, sessionId: string) {
+    const data = await this.sessionDataRepository
+      .createQueryBuilder('sessionData')
+      .select([
+        'sessionData.websiteId as websiteId',
+        'sessionData.sessionId as sessionId',
+        'sessionData.dataKey as dataKey',
+        'sessionData.dataType as dataType',
+        'sessionData.stringValue as stringValue',
+        'sessionData.numberValue as numberValue',
+        'sessionData.dateValue as dateValue',
+        'sessionData.createdAt as createdAt',
+      ])
+      .where('sessionData.websiteId = :websiteId', { websiteId })
+      .andWhere('sessionData.sessionId = :sessionId', { sessionId })
+      .orderBy('sessionData.dataKey', 'ASC')
+      .getRawMany();
+
+    return data;
+  }
+
+  async getEventDataEvents(
+    websiteId: string,
+    startDate: Date,
+    endDate: Date,
+    eventName?: string,
+  ) {
+    const queryBuilder = this.eventDataRepository
+      .createQueryBuilder('eventData')
+      .leftJoin(
+        'website_event',
+        'event',
+        'event.event_id = eventData.website_event_id',
+      )
+      .select('DISTINCT event.event_name', 'eventName')
+      .addSelect('COUNT(*)', 'count')
+      .where('eventData.website_id = :websiteId', { websiteId })
+      .andWhere('eventData.created_at BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      });
+
+    if (eventName) {
+      queryBuilder.andWhere('event.event_name = :eventName', { eventName });
+    }
+
+    const results = await queryBuilder
+      .groupBy('event.event_name')
+      .orderBy('count', 'DESC')
+      .getRawMany();
+
+    return results.map((r: any) => ({
+      eventName: r.eventName,
+      count: Number(r.count),
+    }));
+  }
+
+  async getEventData(websiteId: string, eventId: string) {
+    const data = await this.eventDataRepository
+      .createQueryBuilder('eventData')
+      .leftJoin(
+        'website_event',
+        'event',
+        'event.event_id = eventData.website_event_id',
+      )
+      .select([
+        'eventData.website_id as websiteId',
+        'eventData.website_event_id as websiteEventId',
+        'event.event_name as eventName',
+        'eventData.data_key as dataKey',
+        'eventData.data_type as dataType',
+        'eventData.string_value as stringValue',
+        'eventData.number_value as numberValue',
+        'eventData.date_value as dateValue',
+        'eventData.created_at as createdAt',
+      ])
+      .where('eventData.website_id = :websiteId', { websiteId })
+      .andWhere('eventData.website_event_id = :eventId', { eventId })
+      .orderBy('eventData.data_key', 'ASC')
+      .getRawMany();
+
+    return data;
+  }
+
+  async getEventDataStats(websiteId: string, startDate: Date, endDate: Date) {
+    const result = await this.eventDataRepository
+      .createQueryBuilder('eventData')
+      .select('COUNT(DISTINCT eventData.website_event_id)', 'events')
+      .addSelect('COUNT(DISTINCT eventData.data_key)', 'properties')
+      .addSelect('COUNT(*)', 'values')
+      .where('eventData.website_id = :websiteId', { websiteId })
+      .andWhere('eventData.created_at BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      })
+      .getRawOne();
+
+    return {
+      events: Number(result.events) || 0,
+      properties: Number(result.properties) || 0,
+      values: Number(result.values) || 0,
+    };
+  }
+
+  async getEventDataProperties(
+    websiteId: string,
+    startDate: Date,
+    endDate: Date,
+  ) {
+    const results = await this.eventDataRepository
+      .createQueryBuilder('eventData')
+      .select('eventData.data_key', 'property')
+      .addSelect('COUNT(DISTINCT eventData.website_event_id)', 'count')
+      .where('eventData.website_id = :websiteId', { websiteId })
+      .andWhere('eventData.created_at BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      })
+      .groupBy('eventData.data_key')
+      .orderBy('count', 'DESC')
+      .getRawMany();
+
+    return results.map((r: any) => ({
+      property: r.property,
+      count: Number(r.count),
+    }));
+  }
+
+  async getEventDataValues(
+    websiteId: string,
+    propertyName: string,
+    startDate: Date,
+    endDate: Date,
+    eventName?: string,
+  ) {
+    const queryBuilder = this.eventDataRepository
+      .createQueryBuilder('eventData')
+      .leftJoin(
+        'website_event',
+        'event',
+        'event.event_id = eventData.website_event_id',
+      )
+      .select('eventData.string_value', 'value')
+      .addSelect('COUNT(*)', 'count')
+      .where('eventData.website_id = :websiteId', { websiteId })
+      .andWhere('eventData.data_key = :propertyName', { propertyName })
+      .andWhere('eventData.created_at BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      });
+
+    if (eventName) {
+      queryBuilder.andWhere('event.event_name = :eventName', { eventName });
+    }
+
+    const results = await queryBuilder
+      .groupBy('eventData.string_value')
+      .orderBy('count', 'DESC')
+      .limit(10)
+      .getRawMany();
+
+    return results.map((r: any) => ({
+      value: r.value,
+      count: Number(r.count),
+    }));
+  }
+
+  async getEventStats(
+    websiteId: string,
+    startDate: Date,
+    endDate: Date,
+    unit: string = 'day',
+  ) {
+    // 简化的日期格式化函数
+    let dateFormat = '';
+    switch (unit) {
+      case 'minute':
+        dateFormat = "DATE_FORMAT(event.created_at, '%Y-%m-%d %H:%i:00')";
+        break;
+      case 'hour':
+        dateFormat = "DATE_FORMAT(event.created_at, '%Y-%m-%d %H:00:00')";
+        break;
+      case 'day':
+        dateFormat = "DATE_FORMAT(event.created_at, '%Y-%m-%d')";
+        break;
+      case 'month':
+        dateFormat = "DATE_FORMAT(event.created_at, '%Y-%m')";
+        break;
+      default:
+        dateFormat = "DATE_FORMAT(event.created_at, '%Y-%m-%d')";
+    }
+
+    const results = await this.websiteEventRepository
+      .createQueryBuilder('event')
+      .select('event.event_name', 'x')
+      .addSelect(dateFormat, 't')
+      .addSelect('COUNT(*)', 'y')
+      .where('event.website_id = :websiteId', { websiteId })
+      .andWhere('event.created_at BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      })
+      .andWhere('event.event_type = :eventType', {
+        eventType: EVENT_TYPE.CUSTOM_EVENT,
+      })
+      .andWhere('event.event_name IS NOT NULL')
+      .groupBy('x')
+      .addGroupBy('t')
+      .orderBy('t', 'ASC')
+      .getRawMany();
+
+    return results.map((r: any) => ({ x: r.x, t: r.t, y: Number(r.y) }));
+  }
+
+  async getEventDataFields(websiteId: string, startDate: Date, endDate: Date) {
+    const results = await this.eventDataRepository
+      .createQueryBuilder('eventData')
+      .select('eventData.data_key', 'field')
+      .addSelect('eventData.data_type', 'dataType')
+      .addSelect('COUNT(*)', 'count')
+      .where('eventData.website_id = :websiteId', { websiteId })
+      .andWhere('eventData.created_at BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      })
+      .groupBy('eventData.data_key')
+      .addGroupBy('eventData.data_type')
+      .orderBy('count', 'DESC')
+      .getRawMany();
+
+    return results.map((r: any) => ({
+      field: r.field,
+      dataType: Number(r.dataType),
+      count: Number(r.count),
+    }));
+  }
+
+  async getSessionDataProperties(websiteId: string) {
+    const results = await this.sessionDataRepository
+      .createQueryBuilder('sessionData')
+      .select('sessionData.dataKey', 'property')
+      .addSelect('COUNT(DISTINCT sessionData.sessionId)', 'count')
+      .where('sessionData.websiteId = :websiteId', { websiteId })
+      .groupBy('sessionData.dataKey')
+      .orderBy('count', 'DESC')
+      .getRawMany();
+
+    return results.map((r: any) => ({
+      property: r.property,
+      count: Number(r.count),
+    }));
+  }
+
+  async getSessionDataValues(websiteId: string, propertyName: string) {
+    const results = await this.sessionDataRepository
+      .createQueryBuilder('sessionData')
+      .select('sessionData.stringValue', 'value')
+      .addSelect('COUNT(*)', 'count')
+      .where('sessionData.websiteId = :websiteId', { websiteId })
+      .andWhere('sessionData.dataKey = :propertyName', { propertyName })
+      .groupBy('sessionData.stringValue')
+      .orderBy('count', 'DESC')
+      .limit(10)
+      .getRawMany();
+
+    return results.map((r: any) => ({
+      value: r.value,
+      count: Number(r.count),
+    }));
+  }
+
+  async getChannelMetrics(
+    websiteId: string,
+    startDate: Date,
+    endDate: Date,
+    filters: Record<string, any> = {},
+  ) {
+    // 常量定义
+    const SOCIAL_DOMAINS = [
+      'bsky.app',
+      'facebook.com',
+      'fb.com',
+      'ig.com',
+      'instagram.com',
+      'linkedin.',
+      'news.ycombinator.com',
+      'pinterest.',
+      'reddit.',
+      'snapchat.',
+      't.co',
+      'threads.net',
+      'tiktok.',
+      'twitter.com',
+      'x.com',
+    ];
+
+    const SEARCH_DOMAINS = [
+      'baidu.com',
+      'bing.com',
+      'chatgpt.com',
+      'duckduckgo.com',
+      'ecosia.org',
+      'google.',
+      'msn.com',
+      'perplexity.ai',
+      'search.brave.com',
+      'yandex.',
+    ];
+
+    const SHOPPING_DOMAINS = [
+      'alibaba.com',
+      'aliexpress.com',
+      'amazon.',
+      'bestbuy.com',
+      'ebay.com',
+      'etsy.com',
+      'newegg.com',
+      'target.com',
+      'walmart.com',
+    ];
+
+    const EMAIL_DOMAINS = [
+      'gmail.',
+      'hotmail.',
+      'mail.yahoo.',
+      'outlook.',
+      'proton.me',
+      'protonmail.',
+    ];
+
+    const VIDEO_DOMAINS = ['twitch.', 'youtube.'];
+
+    const PAID_AD_PARAMS = [
+      'ad_id=',
+      'aid=',
+      'dclid=',
+      'epik=',
+      'fbclid=',
+      'gclid=',
+      'li_fat_id=',
+      'msclkid=',
+      'ob_click_id=',
+      'pc_id=',
+      'rdt_cid=',
+      'scid=',
+      'ttclid=',
+      'twclid=',
+      'utm_medium=cpc',
+      'utm_medium=paid',
+      'utm_medium=paid_social',
+      'utm_source=google',
+    ];
+
+    // 构建过滤条件
+    let filterConditions = '';
+    const filterParams: any[] = [];
+
+    if (filters.path) {
+      filterConditions += ' AND website_event.url_path LIKE ?';
+      filterParams.push(`%${filters.path}%`);
+    }
+    if (filters.referrer) {
+      filterConditions += ' AND website_event.referrer_domain LIKE ?';
+      filterParams.push(`%${filters.referrer}%`);
+    }
+    if (filters.title) {
+      filterConditions += ' AND website_event.page_title LIKE ?';
+      filterParams.push(`%${filters.title}%`);
+    }
+    if (filters.country) {
+      filterConditions += ' AND session.country = ?';
+      filterParams.push(filters.country);
+    }
+    if (filters.browser) {
+      filterConditions += ' AND session.browser = ?';
+      filterParams.push(filters.browser);
+    }
+    if (filters.os) {
+      filterConditions += ' AND session.os = ?';
+      filterParams.push(filters.os);
+    }
+    if (filters.device) {
+      filterConditions += ' AND session.device = ?';
+      filterParams.push(filters.device);
+    }
+
+    // 是否需要 join session
+    const needJoinSession =
+      filters.country || filters.browser || filters.os || filters.device;
+    const joinSessionClause = needJoinSession
+      ? ' LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
+      : '';
+
+    // 构建 LIKE 子句辅助函数
+    const buildLikeClause = (column: string, values: string[]): string => {
+      return values
+        .map((val) => `${column} LIKE '%${val.replace(/'/g, "''")}%'`)
+        .join(' OR ');
+    };
+
+    // 构建 SQL 查询：使用子查询来分类渠道（兼容更多 MySQL 版本）
+    // 确保 joinSessionClause 前后有正确的空格
+    const joinClause = joinSessionClause ? joinSessionClause : '';
+    // 使用 COALESCE 处理 null 值，将 null 转换为空字符串
+    const query = `SELECT x, SUM(y) as y
+    FROM (
+      SELECT 
+        CASE
+          WHEN (COALESCE(referrer_domain, '') = '' AND COALESCE(url_query, '') = '') THEN 'direct'
+          WHEN ${buildLikeClause("COALESCE(url_query, '')", PAID_AD_PARAMS)} THEN 'paidAds'
+          WHEN ${buildLikeClause("COALESCE(utm_medium, '')", ['referral', 'app', 'link'])} THEN 'referral'
+          WHEN COALESCE(utm_medium, '') LIKE '%affiliate%' THEN 'affiliate'
+          WHEN COALESCE(utm_medium, '') LIKE '%sms%' OR COALESCE(utm_source, '') LIKE '%sms%' THEN 'sms'
+          WHEN ${buildLikeClause("COALESCE(referrer_domain, '')", SEARCH_DOMAINS)} OR COALESCE(utm_medium, '') LIKE '%organic%' THEN CONCAT(prefix, 'Search')
+          WHEN ${buildLikeClause("COALESCE(referrer_domain, '')", SOCIAL_DOMAINS)} THEN CONCAT(prefix, 'Social')
+          WHEN ${buildLikeClause("COALESCE(referrer_domain, '')", EMAIL_DOMAINS)} OR COALESCE(utm_medium, '') LIKE '%mail%' THEN 'email'
+          WHEN ${buildLikeClause("COALESCE(referrer_domain, '')", SHOPPING_DOMAINS)} OR COALESCE(utm_medium, '') LIKE '%shop%' THEN CONCAT(prefix, 'Shopping')
+          WHEN ${buildLikeClause("COALESCE(referrer_domain, '')", VIDEO_DOMAINS)} OR COALESCE(utm_medium, '') LIKE '%video%' THEN CONCAT(prefix, 'Video')
+          ELSE '' 
+        END AS x,
+        COUNT(DISTINCT session_id) as y
+      FROM (
+        SELECT 
+          CASE 
+            WHEN COALESCE(website_event.utm_medium, '') LIKE 'p%' OR
+                 COALESCE(website_event.utm_medium, '') LIKE '%ppc%' OR
+                 COALESCE(website_event.utm_medium, '') LIKE '%retargeting%' OR
+                 COALESCE(website_event.utm_medium, '') LIKE '%paid%' 
+            THEN 'paid' 
+            ELSE 'organic' 
+          END as prefix,
+          website_event.referrer_domain,
+          website_event.url_query,
+          website_event.utm_medium,
+          website_event.utm_source,
+          website_event.session_id
+        FROM website_event${joinClause}
+        WHERE website_event.website_id = ?
+          AND website_event.event_type != ?
+          AND website_event.created_at BETWEEN ? AND ?
+          ${filterConditions}
+      ) AS prefix
+      GROUP BY x
+      ORDER BY y DESC
+    ) AS channels
+    WHERE x != ''
+    GROUP BY x
+    ORDER BY y DESC`;
+
+    const queryParams = [
+      websiteId,
+      EVENT_TYPE.CUSTOM_EVENT,
+      startDate,
+      endDate,
+      ...filterParams,
+    ];
+
+    const results = await this.dataSource.query(query, queryParams);
+
+    return results.map((r: any) => ({ x: r.x, y: Number(r.y) }));
+  }
+}

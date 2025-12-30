@@ -1,0 +1,282 @@
+"use strict";
+var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
+    var c = arguments.length, r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
+    if (typeof Reflect === "object" && typeof Reflect.decorate === "function") r = Reflect.decorate(decorators, target, key, desc);
+    else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
+    return c > 3 && r && Object.defineProperty(target, key, r), r;
+};
+var __metadata = (this && this.__metadata) || function (k, v) {
+    if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
+};
+var __param = (this && this.__param) || function (paramIndex, decorator) {
+    return function (target, key) { decorator(target, key, paramIndex); }
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.SendService = void 0;
+const common_1 = require("@nestjs/common");
+const typeorm_1 = require("@nestjs/typeorm");
+const typeorm_2 = require("typeorm");
+const jwt_1 = require("@nestjs/jwt");
+const config_1 = require("@nestjs/config");
+const date_fns_util_1 = require("../../common/utils/date-fns.util");
+const website_entity_1 = require("../../entities/website.entity");
+const link_entity_1 = require("../../entities/link.entity");
+const pixel_entity_1 = require("../../entities/pixel.entity");
+const session_entity_1 = require("../../entities/session.entity");
+const website_event_entity_1 = require("../../entities/website-event.entity");
+const event_data_entity_1 = require("../../entities/event-data.entity");
+const session_data_entity_1 = require("../../entities/session-data.entity");
+const revenue_entity_1 = require("../../entities/revenue.entity");
+const uuid_util_1 = require("../../common/utils/uuid.util");
+const crypto_util_1 = require("../../common/utils/crypto.util");
+const Constants_1 = require("../../constant/Constants");
+const EventTypes_1 = require("../../constant/EventTypes");
+const data_util_1 = require("../../common/utils/data.util");
+const url_util_1 = require("../../common/utils/url.util");
+const detect_util_1 = require("../../common/utils/detect.util");
+let SendService = class SendService {
+    constructor(websiteRepository, linkRepository, pixelRepository, sessionRepository, websiteEventRepository, eventDataRepository, sessionDataRepository, revenueRepository, dataSource, jwtService, configService) {
+        this.websiteRepository = websiteRepository;
+        this.linkRepository = linkRepository;
+        this.pixelRepository = pixelRepository;
+        this.sessionRepository = sessionRepository;
+        this.websiteEventRepository = websiteEventRepository;
+        this.eventDataRepository = eventDataRepository;
+        this.sessionDataRepository = sessionDataRepository;
+        this.revenueRepository = revenueRepository;
+        this.dataSource = dataSource;
+        this.jwtService = jwtService;
+        this.configService = configService;
+    }
+    async sendEvent(sendEventDto, request) {
+        const { type, payload } = sendEventDto;
+        const { website: websiteId, pixel: pixelId, link: linkId, hostname, screen, language, url, referrer, name, data, title, tag, timestamp, id, } = payload;
+        const sourceId = websiteId || pixelId || linkId;
+        if (!sourceId) {
+            throw new common_1.BadRequestException('Exactly one of website, link, or pixel must be provided');
+        }
+        if (websiteId) {
+            const website = await this.websiteRepository.findOne({
+                where: { id: websiteId, deletedAt: null },
+            });
+            if (!website) {
+                throw new common_1.BadRequestException('Website not found.');
+            }
+        }
+        else if (linkId) {
+            const link = await this.linkRepository.findOne({
+                where: { id: linkId, deletedAt: null },
+            });
+            if (!link) {
+                throw new common_1.BadRequestException('Link not found.');
+            }
+        }
+        else if (pixelId) {
+            const pixel = await this.pixelRepository.findOne({
+                where: { id: pixelId, deletedAt: null },
+            });
+            if (!pixel) {
+                throw new common_1.BadRequestException('Pixel not found.');
+            }
+        }
+        const createdAt = timestamp ? new Date(timestamp * 1000) : new Date();
+        const now = Math.floor(Date.now() / 1000);
+        const sessionSalt = (0, crypto_util_1.hash)((0, date_fns_util_1.startOfMonth)(createdAt).toUTCString());
+        const visitSalt = (0, crypto_util_1.hash)((0, date_fns_util_1.startOfHour)(createdAt).toUTCString());
+        const userAgent = payload.userAgent || request.headers['user-agent'] || '';
+        const ip = payload.ip || request.headers['x-forwarded-for']?.split(',')[0]?.trim() || '';
+        const browser = payload.browser || (0, detect_util_1.detectBrowser)(userAgent);
+        const os = payload.os || (0, detect_util_1.detectOS)(userAgent);
+        const device = payload.device || (0, detect_util_1.detectDevice)(userAgent, screen);
+        const country = null;
+        const region = null;
+        const city = null;
+        const sessionId = id ? (0, uuid_util_1.uuid)(sourceId, id) : (0, uuid_util_1.uuid)(sourceId, ip, userAgent, sessionSalt);
+        const existingSession = await this.sessionRepository.findOne({
+            where: { id: sessionId, websiteId: sourceId },
+        });
+        if (!existingSession) {
+            const session = this.sessionRepository.create({
+                id: sessionId,
+                websiteId: sourceId,
+                browser,
+                os,
+                device,
+                screen: screen || null,
+                language: language || null,
+                country,
+                region,
+                city,
+                distinctId: id || null,
+                createdAt,
+            });
+            await this.sessionRepository.save(session);
+        }
+        let visitId = (0, uuid_util_1.uuid)(sessionId, visitSalt);
+        let iat = now;
+        if (!timestamp && now - iat > 1800) {
+            visitId = (0, uuid_util_1.uuid)(sessionId, visitSalt);
+            iat = now;
+        }
+        if (type === EventTypes_1.COLLECTION_TYPE.EVENT) {
+            const base = hostname ? `https://${hostname}` : 'https://localhost';
+            const currentUrl = new URL(url || '/', base);
+            let urlPath = currentUrl.pathname === '/undefined' ? '' : currentUrl.pathname + currentUrl.hash;
+            const urlQuery = currentUrl.search.substring(1);
+            const urlDomain = currentUrl.hostname.replace(/^www./, '');
+            let referrerPath;
+            let referrerQuery;
+            let referrerDomain;
+            const utmSource = currentUrl.searchParams.get('utm_source');
+            const utmMedium = currentUrl.searchParams.get('utm_medium');
+            const utmCampaign = currentUrl.searchParams.get('utm_campaign');
+            const utmContent = currentUrl.searchParams.get('utm_content');
+            const utmTerm = currentUrl.searchParams.get('utm_term');
+            const gclid = currentUrl.searchParams.get('gclid');
+            const fbclid = currentUrl.searchParams.get('fbclid');
+            const msclkid = currentUrl.searchParams.get('msclkid');
+            const ttclid = currentUrl.searchParams.get('ttclid');
+            const lifatid = currentUrl.searchParams.get('li_fat_id');
+            const twclid = currentUrl.searchParams.get('twclid');
+            if (process.env.REMOVE_TRAILING_SLASH) {
+                urlPath = urlPath.replace(/\/(?=(#.*)?$)/, '');
+            }
+            if (referrer) {
+                const referrerUrl = new URL(referrer, base);
+                referrerPath = referrerUrl.pathname;
+                referrerQuery = referrerUrl.search.substring(1);
+                referrerDomain = referrerUrl.hostname.replace(/^www\./, '');
+            }
+            const eventType = linkId
+                ? EventTypes_1.EVENT_TYPE.LINK_EVENT
+                : pixelId
+                    ? EventTypes_1.EVENT_TYPE.PIXEL_EVENT
+                    : name
+                        ? EventTypes_1.EVENT_TYPE.CUSTOM_EVENT
+                        : EventTypes_1.EVENT_TYPE.PAGE_VIEW;
+            const websiteEventId = (0, uuid_util_1.uuid)();
+            const websiteEvent = this.websiteEventRepository.create({
+                id: websiteEventId,
+                websiteId: sourceId,
+                sessionId,
+                visitId,
+                eventType,
+                urlPath: (0, url_util_1.safeDecodeURI)(urlPath)?.substring(0, Constants_1.URL_LENGTH),
+                urlQuery: urlQuery?.substring(0, Constants_1.URL_LENGTH),
+                utmSource,
+                utmMedium,
+                utmCampaign,
+                utmContent,
+                utmTerm,
+                referrerPath: (0, url_util_1.safeDecodeURI)(referrerPath)?.substring(0, Constants_1.URL_LENGTH),
+                referrerQuery: referrerQuery?.substring(0, Constants_1.URL_LENGTH),
+                referrerDomain: referrerDomain?.substring(0, Constants_1.URL_LENGTH),
+                pageTitle: (0, url_util_1.safeDecodeURIComponent)(title)?.substring(0, Constants_1.PAGE_TITLE_LENGTH),
+                gclid,
+                fbclid,
+                msclkid,
+                ttclid,
+                lifatid,
+                twclid,
+                eventName: name ? name.substring(0, Constants_1.EVENT_NAME_LENGTH) : null,
+                tag,
+                hostname: hostname || urlDomain,
+                createdAt,
+            });
+            await this.websiteEventRepository.save(websiteEvent);
+            if (data) {
+                const jsonKeys = (0, data_util_1.flattenJSON)(data);
+                const eventDataRecords = jsonKeys.map(keyValue => ({
+                    id: (0, uuid_util_1.uuid)(),
+                    websiteId: sourceId,
+                    websiteEventId,
+                    dataKey: keyValue.key,
+                    stringValue: (0, data_util_1.getStringValue)(keyValue.value, keyValue.dataType),
+                    numberValue: keyValue.dataType === data_util_1.DATA_TYPE.number ? keyValue.value : null,
+                    dateValue: keyValue.dataType === data_util_1.DATA_TYPE.date ? new Date(keyValue.value) : null,
+                    dataType: keyValue.dataType,
+                    createdAt,
+                }));
+                await this.eventDataRepository.save(eventDataRecords);
+                const revenue = data.revenue;
+                const currency = data.currency;
+                if (revenue && typeof revenue === 'number' && revenue > 0 && currency) {
+                    const revenueRecord = this.revenueRepository.create({
+                        id: (0, uuid_util_1.uuid)(),
+                        websiteId: sourceId,
+                        sessionId,
+                        eventId: websiteEventId,
+                        eventName: name?.substring(0, Constants_1.EVENT_NAME_LENGTH),
+                        currency,
+                        revenue,
+                        createdAt,
+                    });
+                    await this.revenueRepository.save(revenueRecord);
+                }
+            }
+        }
+        else if (type === EventTypes_1.COLLECTION_TYPE.IDENTIFY) {
+            if (data) {
+                const jsonKeys = (0, data_util_1.flattenJSON)(data);
+                const sessionDataRecords = jsonKeys.map(keyValue => ({
+                    id: (0, uuid_util_1.uuid)(),
+                    websiteId: sourceId,
+                    sessionId,
+                    dataKey: keyValue.key,
+                    stringValue: (0, data_util_1.getStringValue)(keyValue.value, keyValue.dataType),
+                    numberValue: keyValue.dataType === data_util_1.DATA_TYPE.number ? keyValue.value : null,
+                    dateValue: keyValue.dataType === data_util_1.DATA_TYPE.date ? new Date(keyValue.value) : null,
+                    dataType: keyValue.dataType,
+                    distinctId: id || null,
+                    createdAt,
+                }));
+                for (const record of sessionDataRecords) {
+                    const existing = await this.sessionDataRepository.findOne({
+                        where: { sessionId: record.sessionId, dataKey: record.dataKey },
+                    });
+                    if (existing) {
+                        await this.sessionDataRepository.update(existing.id, {
+                            stringValue: record.stringValue,
+                            numberValue: record.numberValue,
+                            dateValue: record.dateValue,
+                            dataType: record.dataType,
+                        });
+                    }
+                    else {
+                        await this.sessionDataRepository.save(record);
+                    }
+                }
+            }
+        }
+        const token = this.jwtService.sign({ websiteId: sourceId, sessionId, visitId, iat }, { expiresIn: '1h' });
+        return {
+            cache: token,
+            sessionId,
+            visitId,
+        };
+    }
+};
+exports.SendService = SendService;
+exports.SendService = SendService = __decorate([
+    (0, common_1.Injectable)(),
+    __param(0, (0, typeorm_1.InjectRepository)(website_entity_1.Website)),
+    __param(1, (0, typeorm_1.InjectRepository)(link_entity_1.Link)),
+    __param(2, (0, typeorm_1.InjectRepository)(pixel_entity_1.Pixel)),
+    __param(3, (0, typeorm_1.InjectRepository)(session_entity_1.Session)),
+    __param(4, (0, typeorm_1.InjectRepository)(website_event_entity_1.WebsiteEvent)),
+    __param(5, (0, typeorm_1.InjectRepository)(event_data_entity_1.EventData)),
+    __param(6, (0, typeorm_1.InjectRepository)(session_data_entity_1.SessionData)),
+    __param(7, (0, typeorm_1.InjectRepository)(revenue_entity_1.Revenue)),
+    __metadata("design:paramtypes", [typeorm_2.Repository,
+        typeorm_2.Repository,
+        typeorm_2.Repository,
+        typeorm_2.Repository,
+        typeorm_2.Repository,
+        typeorm_2.Repository,
+        typeorm_2.Repository,
+        typeorm_2.Repository,
+        typeorm_2.DataSource,
+        jwt_1.JwtService,
+        config_1.ConfigService])
+], SendService);
+//# sourceMappingURL=send.service.js.map

@@ -1,0 +1,30 @@
+/**
+ * @file 接口白名单队列
+ */
+
+// token 自动续期逻辑的忽略名单
+export const TOKEN_AUTOMATIC_RENEWAL_IGNORE_LIST: Array<string> = [
+  '/api/auth/authcode', // 获取图片验证码
+  '/api/auth/comparecode', // 验证图片验证码
+  '/api/auth/login', // 登录
+  '/api/user/register', // 注册
+  '/api/user/loginOut', // 退出登录
+  '/api/watch/report', // 上报接口
+  '/api/plugin/report', // 插件上报接口
+  '/api/watch/tracking', // 埋点上报接口
+  '/api/xfyun/image/generate', // 讯飞生成图片
+  '/api/xfyun/ppt/outline', // 讯飞生成PPT大纲
+];
+
+// JWT 鉴权忽略检测的接口名单
+export const JWT_IGNORE_LIST: Array<string> = [
+  '/api/auth/login', // 登录
+  '/api/auth/verify', // 验证token（需要token但允许未登录访问）
+  '/api/config', // 配置接口
+  '/api/heartbeat', // 心跳接口
+  '/api/send', // 数据上报接口
+  '/api/share/:shareId', // 分享接口
+  '/api/realtime/:websiteId', // 实时数据接口
+  '/api/scripts/telemetry', // Telemetry脚本接口
+  '/api/script.js', // 追踪脚本接口
+];

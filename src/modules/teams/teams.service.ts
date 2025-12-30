@@ -1,0 +1,398 @@
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Inject, forwardRef } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, DataSource, In } from 'typeorm';
+import { Team } from '../../entities/team.entity';
+import { TeamUser } from '../../entities/team-user.entity';
+import { Website } from '../../entities/website.entity';
+import { ROLES } from '../../constant/Roles';
+import { uuid } from '../../common/utils/uuid.util';
+import { getRandomChars } from '../../common/utils/generate.util';
+import { PermissionsService } from '../../common/services/permissions.service';
+import { CreateTeamDto } from './dto/create-team.dto';
+import { UpdateTeamDto } from './dto/update-team.dto';
+import { JoinTeamDto } from './dto/join-team.dto';
+
+@Injectable()
+export class TeamsService {
+  constructor(
+    @InjectRepository(Team)
+    private teamRepository: Repository<Team>,
+    @InjectRepository(TeamUser)
+    private teamUserRepository: Repository<TeamUser>,
+    @InjectRepository(Website)
+    private websiteRepository: Repository<Website>,
+    private dataSource: DataSource,
+    @Inject(forwardRef(() => PermissionsService))
+    private permissionsService: PermissionsService,
+  ) {}
+
+  async findAll(
+    userId: string,
+    page: number = 1,
+    pageSize: number = 20,
+    search?: string,
+    orderBy?: string,
+    sortDescending: boolean = false,
+  ) {
+    const queryBuilder = this.teamRepository.createQueryBuilder('team');
+
+    queryBuilder
+      .innerJoin('team.members', 'member')
+      .where('member.userId = :userId', { userId })
+      .andWhere('team.deletedAt IS NULL');
+
+    if (search) {
+      queryBuilder.andWhere('team.name LIKE :search', { search: `%${search}%` });
+    }
+
+    const skip = (page - 1) * pageSize;
+    queryBuilder.skip(skip).take(pageSize);
+
+    if (orderBy) {
+      queryBuilder.orderBy(`team.${orderBy}`, sortDescending ? 'DESC' : 'ASC');
+    }
+
+    queryBuilder
+      .leftJoinAndSelect('team.members', 'members')
+      .leftJoinAndSelect('members.user', 'user')
+      .loadRelationCountAndMap('team.websiteCount', 'team.websites', 'websites', (qb) =>
+        qb.where('websites.deletedAt IS NULL'),
+      )
+      .loadRelationCountAndMap('team.memberCount', 'team.members', 'members', (qb) =>
+        qb.where('user.deletedAt IS NULL'),
+      );
+
+    const [data, count] = await queryBuilder.getManyAndCount();
+
+    return {
+      data,
+      count,
+      page,
+      pageSize,
+      orderBy,
+      search,
+    };
+  }
+
+  async findAllForUser(userId: string) {
+    return this.teamRepository.find({
+      where: {
+        deletedAt: null,
+        members: {
+          userId,
+        },
+      },
+      select: ['id', 'name', 'logoUrl'],
+    });
+  }
+
+  async findOne(teamId: string, includeMembers: boolean = false) {
+    const relations = includeMembers ? ['members', 'members.user'] : [];
+
+    const team = await this.teamRepository.findOne({
+      where: { id: teamId, deletedAt: null },
+      relations,
+    });
+
+    if (!team) {
+      throw new NotFoundException('Team not found');
+    }
+
+    return team;
+  }
+
+  async findByAccessCode(accessCode: string) {
+    return this.teamRepository.findOne({
+      where: { accessCode, deletedAt: null },
+    });
+  }
+
+  async create(createTeamDto: CreateTeamDto, userId: string) {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const team = queryRunner.manager.create(Team, {
+        id: uuid(),
+        name: createTeamDto.name,
+        accessCode: `team_${getRandomChars(16)}`,
+      });
+
+      const savedTeam = await queryRunner.manager.save(team);
+
+      const teamUser = queryRunner.manager.create(TeamUser, {
+        id: uuid(),
+        teamId: savedTeam.id,
+        userId,
+        role: ROLES.TEAM_OWNER,
+      });
+
+      await queryRunner.manager.save(teamUser);
+
+      await queryRunner.commitTransaction();
+      return savedTeam;
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  async update(teamId: string, updateTeamDto: UpdateTeamDto) {
+    const team = await this.findOne(teamId);
+
+    const data: any = {};
+    if (updateTeamDto.name !== undefined) {
+      data.name = updateTeamDto.name;
+    }
+    if (updateTeamDto.accessCode !== undefined) {
+      data.accessCode = updateTeamDto.accessCode;
+    }
+
+    await this.teamRepository.update(teamId, data);
+    return this.findOne(teamId);
+  }
+
+  async delete(teamId: string) {
+    const team = await this.findOne(teamId);
+    const cloudMode = process.env.CLOUD_MODE === 'true';
+
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      if (cloudMode) {
+        await queryRunner.manager.update(Team, { id: teamId }, { deletedAt: new Date() });
+      } else {
+        await queryRunner.manager.delete(TeamUser, { teamId });
+        await queryRunner.manager.delete(Team, { id: teamId });
+      }
+
+      await queryRunner.commitTransaction();
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  async joinTeam(accessCode: string, userId: string) {
+    const team = await this.findByAccessCode(accessCode);
+
+    if (!team) {
+      throw new NotFoundException('Team not found.');
+    }
+
+    const existingTeamUser = await this.teamUserRepository.findOne({
+      where: { teamId: team.id, userId },
+    });
+
+    if (existingTeamUser) {
+      throw new BadRequestException('User is already a team member.');
+    }
+
+    const teamUser = this.teamUserRepository.create({
+      id: uuid(),
+      teamId: team.id,
+      userId,
+      role: ROLES.TEAM_MEMBER,
+    });
+
+    return this.teamUserRepository.save(teamUser);
+  }
+
+  async getTeamUser(teamId: string, userId: string) {
+    return this.teamUserRepository.findOne({
+      where: { teamId, userId },
+    });
+  }
+
+  async canCreateTeam(user: any): Promise<boolean> {
+    return this.permissionsService.canCreateTeam({
+      id: user.userId,
+      role: user.role,
+      isAdmin: user.isAdmin,
+    });
+  }
+
+  async canViewTeam(user: any, teamId: string): Promise<boolean> {
+    return this.permissionsService.canViewTeam(
+      { id: user.userId, role: user.role, isAdmin: user.isAdmin },
+      teamId,
+    );
+  }
+
+  async canUpdateTeam(user: any, teamId: string): Promise<boolean> {
+    return this.permissionsService.canUpdateTeam(
+      { id: user.userId, role: user.role, isAdmin: user.isAdmin },
+      teamId,
+    );
+  }
+
+  async canDeleteTeam(user: any, teamId: string): Promise<boolean> {
+    return this.permissionsService.canDeleteTeam(
+      { id: user.userId, role: user.role, isAdmin: user.isAdmin },
+      teamId,
+    );
+  }
+
+  async canDeleteTeamUser(user: any, teamId: string, removeUserId: string): Promise<boolean> {
+    return this.permissionsService.canDeleteTeamUser(
+      { id: user.userId, role: user.role, isAdmin: user.isAdmin },
+      teamId,
+      removeUserId,
+    );
+  }
+
+  async getTeamUsers(
+    teamId: string,
+    page: number = 1,
+    pageSize: number = 20,
+    search?: string,
+  ) {
+    const queryBuilder = this.teamUserRepository.createQueryBuilder('teamUser');
+
+    queryBuilder
+      .where('teamUser.teamId = :teamId', { teamId })
+      .leftJoinAndSelect('teamUser.user', 'user')
+      .andWhere('user.deletedAt IS NULL');
+
+    if (search) {
+      queryBuilder.andWhere('user.username LIKE :search', { search: `%${search}%` });
+    }
+
+    queryBuilder.orderBy('teamUser.createdAt', 'ASC');
+
+    const skip = (page - 1) * pageSize;
+    queryBuilder.skip(skip).take(pageSize);
+
+    const [data, count] = await queryBuilder.getManyAndCount();
+
+    return {
+      data,
+      count,
+      page,
+      pageSize,
+      search,
+    };
+  }
+
+  async createTeamUser(teamId: string, userId: string, role: string) {
+    const existingTeamUser = await this.getTeamUser(teamId, userId);
+
+    if (existingTeamUser) {
+      throw new BadRequestException('User is already a member of the Team.');
+    }
+
+    const teamUser = this.teamUserRepository.create({
+      id: uuid(),
+      teamId,
+      userId,
+      role,
+    });
+
+    return this.teamUserRepository.save(teamUser);
+  }
+
+  async updateTeamUser(teamUserId: string, role: string) {
+    await this.teamUserRepository.update(teamUserId, { role });
+    return this.teamUserRepository.findOne({
+      where: { id: teamUserId },
+      relations: ['user'],
+    });
+  }
+
+  async removeTeamUser(teamId: string, userId: string) {
+    const teamUser = await this.getTeamUser(teamId, userId);
+
+    if (!teamUser) {
+      throw new BadRequestException('The User does not exists on this team.');
+    }
+
+    await this.teamUserRepository.delete({ teamId, userId });
+  }
+
+  async getTeamWebsites(
+    teamId: string,
+    page: number = 1,
+    pageSize: number = 20,
+    search?: string,
+  ) {
+    const queryBuilder = this.websiteRepository.createQueryBuilder('website');
+
+    queryBuilder
+      .where('website.teamId = :teamId', { teamId })
+      .andWhere('website.deletedAt IS NULL');
+
+    if (search) {
+      queryBuilder.andWhere(
+        '(website.name LIKE :search OR website.domain LIKE :search)',
+        { search: `%${search}%` },
+      );
+    }
+
+    queryBuilder.orderBy('website.name', 'ASC');
+
+    const skip = (page - 1) * pageSize;
+    queryBuilder.skip(skip).take(pageSize);
+
+    const [data, count] = await queryBuilder.getManyAndCount();
+
+    return {
+      data,
+      count,
+      page,
+      pageSize,
+      search,
+    };
+  }
+
+  async findAllForAdmin(
+    page: number = 1,
+    pageSize: number = 20,
+    search?: string,
+    orderBy: string = 'createdAt',
+    sortDescending: boolean = true,
+  ) {
+    const queryBuilder = this.teamRepository.createQueryBuilder('team');
+
+    if (search) {
+      queryBuilder.where('team.name LIKE :search', { search: `%${search}%` });
+    }
+
+    queryBuilder.andWhere('team.deletedAt IS NULL');
+
+    const skip = (page - 1) * pageSize;
+    queryBuilder.skip(skip).take(pageSize);
+
+    if (orderBy) {
+      queryBuilder.orderBy(`team.${orderBy}`, sortDescending ? 'DESC' : 'ASC');
+    }
+
+    queryBuilder
+      .leftJoinAndSelect('team.members', 'members')
+      .leftJoinAndSelect('members.user', 'user')
+      .loadRelationCountAndMap('team.websiteCount', 'team.websites', 'websites', (qb) =>
+        qb.where('websites.deletedAt IS NULL'),
+      )
+      .loadRelationCountAndMap('team.memberCount', 'team.members', 'members', (qb) =>
+        qb.where('user.deletedAt IS NULL'),
+      );
+
+    const [data, count] = await queryBuilder.getManyAndCount();
+
+    return {
+      data,
+      count,
+      page,
+      pageSize,
+      orderBy,
+      search,
+    };
+  }
+}
+

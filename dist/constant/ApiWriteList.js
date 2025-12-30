@@ -1,0 +1,27 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.JWT_IGNORE_LIST = exports.TOKEN_AUTOMATIC_RENEWAL_IGNORE_LIST = void 0;
+exports.TOKEN_AUTOMATIC_RENEWAL_IGNORE_LIST = [
+    '/api/auth/authcode',
+    '/api/auth/comparecode',
+    '/api/auth/login',
+    '/api/user/register',
+    '/api/user/loginOut',
+    '/api/watch/report',
+    '/api/plugin/report',
+    '/api/watch/tracking',
+    '/api/xfyun/image/generate',
+    '/api/xfyun/ppt/outline',
+];
+exports.JWT_IGNORE_LIST = [
+    '/api/auth/login',
+    '/api/auth/verify',
+    '/api/config',
+    '/api/heartbeat',
+    '/api/send',
+    '/api/share/:shareId',
+    '/api/realtime/:websiteId',
+    '/api/scripts/telemetry',
+    '/api/script.js',
+];
+//# sourceMappingURL=ApiWriteList.js.map

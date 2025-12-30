@@ -1,0 +1,653 @@
+"use strict";
+var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
+    var c = arguments.length, r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
+    if (typeof Reflect === "object" && typeof Reflect.decorate === "function") r = Reflect.decorate(decorators, target, key, desc);
+    else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
+    return c > 3 && r && Object.defineProperty(target, key, r), r;
+};
+var __metadata = (this && this.__metadata) || function (k, v) {
+    if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
+};
+var __param = (this && this.__param) || function (paramIndex, decorator) {
+    return function (target, key) { decorator(target, key, paramIndex); }
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ReportsService = void 0;
+const common_1 = require("@nestjs/common");
+const typeorm_1 = require("@nestjs/typeorm");
+const typeorm_2 = require("typeorm");
+const report_entity_1 = require("../../entities/report.entity");
+const website_event_entity_1 = require("../../entities/website-event.entity");
+const session_entity_1 = require("../../entities/session.entity");
+const uuid_util_1 = require("../../common/utils/uuid.util");
+const EventTypes_1 = require("../../constant/EventTypes");
+let ReportsService = class ReportsService {
+    constructor(reportRepository, websiteEventRepository, sessionRepository, dataSource) {
+        this.reportRepository = reportRepository;
+        this.websiteEventRepository = websiteEventRepository;
+        this.sessionRepository = sessionRepository;
+        this.dataSource = dataSource;
+    }
+    async findAll(websiteId, type, page = 1, pageSize = 20, search) {
+        const queryBuilder = this.reportRepository.createQueryBuilder('report');
+        queryBuilder.where('report.website_id = :websiteId', { websiteId });
+        if (type) {
+            queryBuilder.andWhere('report.type = :type', { type });
+        }
+        if (search) {
+            queryBuilder.andWhere('report.name LIKE :search', { search: `%${search}%` });
+        }
+        const skip = (page - 1) * pageSize;
+        queryBuilder.skip(skip).take(pageSize);
+        queryBuilder.orderBy('report.created_at', 'DESC');
+        const [data, count] = await queryBuilder.getManyAndCount();
+        return {
+            data,
+            count,
+            page,
+            pageSize,
+        };
+    }
+    async findOne(reportId) {
+        const report = await this.reportRepository.findOne({
+            where: { id: reportId },
+        });
+        if (!report) {
+            throw new common_1.NotFoundException('Report not found');
+        }
+        return report;
+    }
+    async create(createReportDto, userId) {
+        const report = this.reportRepository.create({
+            id: createReportDto.id || (0, uuid_util_1.uuid)(),
+            userId,
+            websiteId: createReportDto.websiteId,
+            type: createReportDto.type,
+            name: createReportDto.name,
+            description: createReportDto.description || '',
+            parameters: createReportDto.parameters,
+        });
+        return this.reportRepository.save(report);
+    }
+    async update(reportId, updateReportDto) {
+        const report = await this.findOne(reportId);
+        Object.assign(report, updateReportDto);
+        return this.reportRepository.save(report);
+    }
+    async remove(reportId) {
+        const report = await this.findOne(reportId);
+        return this.reportRepository.remove(report);
+    }
+    async getBreakdown(websiteId, parameters, filters = {}) {
+        const { startDate, endDate, fields } = parameters;
+        const FILTER_COLUMNS = {
+            path: 'website_event.url_path',
+            entry: 'website_event.url_path',
+            exit: 'website_event.url_path',
+            referrer: 'website_event.referrer_domain',
+            domain: 'website_event.referrer_domain',
+            hostname: 'website_event.hostname',
+            title: 'website_event.page_title',
+            query: 'website_event.url_query',
+            os: 'session.os',
+            browser: 'session.browser',
+            device: 'session.device',
+            country: 'session.country',
+            region: 'session.region',
+            city: 'session.city',
+            language: 'session.language',
+            event: 'website_event.event_name',
+            tag: 'website_event.tag',
+        };
+        const SESSION_COLUMNS = ['browser', 'os', 'device', 'screen', 'language', 'country', 'city', 'region'];
+        const needJoinSession = fields.some((name) => SESSION_COLUMNS.includes(name));
+        const parseFields = (fields) => {
+            return fields.map((name) => {
+                const column = FILTER_COLUMNS[name] || `website_event.${name}`;
+                return `${column} as "${name}"`;
+            }).join(', ');
+        };
+        const parseFieldsByName = (fields) => {
+            return fields.map((name) => `"${name}"`).join(', ');
+        };
+        let filterConditions = '';
+        const filterParams = [];
+        if (filters.path) {
+            filterConditions += ' AND website_event.url_path LIKE ?';
+            filterParams.push(`%${filters.path}%`);
+        }
+        if (filters.referrer) {
+            filterConditions += ' AND website_event.referrer_domain LIKE ?';
+            filterParams.push(`%${filters.referrer}%`);
+        }
+        if (filters.title) {
+            filterConditions += ' AND website_event.page_title LIKE ?';
+            filterParams.push(`%${filters.title}%`);
+        }
+        if (filters.country && needJoinSession) {
+            filterConditions += ' AND session.country = ?';
+            filterParams.push(filters.country);
+        }
+        if (filters.browser && needJoinSession) {
+            filterConditions += ' AND session.browser = ?';
+            filterParams.push(filters.browser);
+        }
+        if (filters.os && needJoinSession) {
+            filterConditions += ' AND session.os = ?';
+            filterParams.push(filters.os);
+        }
+        if (filters.device && needJoinSession) {
+            filterConditions += ' AND session.device = ?';
+            filterParams.push(filters.device);
+        }
+        const joinSessionClause = needJoinSession
+            ? 'LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
+            : '';
+        const subQuerySQL = `
+      SELECT
+        ${parseFields(fields)},
+        website_event.session_id,
+        website_event.visit_id,
+        COUNT(*) as c,
+        MIN(website_event.created_at) as min_time,
+        MAX(website_event.created_at) as max_time
+      FROM website_event
+      ${joinSessionClause}
+      WHERE website_event.website_id = ?
+        AND website_event.created_at BETWEEN ? AND ?
+        AND website_event.event_type = ?
+        ${filterConditions}
+      GROUP BY ${parseFieldsByName(fields)}, website_event.session_id, website_event.visit_id
+    `;
+        const mainQuerySQL = `
+      SELECT
+        SUM(t.c) as views,
+        COUNT(DISTINCT t.session_id) as visitors,
+        COUNT(DISTINCT t.visit_id) as visits,
+        SUM(CASE WHEN t.c = 1 THEN 1 ELSE 0 END) as bounces,
+        SUM(TIMESTAMPDIFF(SECOND, t.min_time, t.max_time)) as totaltime,
+        ${parseFieldsByName(fields)}
+      FROM (${subQuerySQL}) as t
+      GROUP BY ${parseFieldsByName(fields)}
+      ORDER BY views DESC, visitors DESC
+      LIMIT 500
+    `;
+        const queryParams = [
+            websiteId,
+            startDate,
+            endDate,
+            EventTypes_1.EVENT_TYPE.PAGE_VIEW,
+            ...filterParams,
+        ];
+        const results = await this.dataSource.query(mainQuerySQL, queryParams);
+        return results.map((r) => {
+            const result = {
+                views: Number(r.views) || 0,
+                visitors: Number(r.visitors) || 0,
+                visits: Number(r.visits) || 0,
+                bounces: Number(r.bounces) || 0,
+                totaltime: Number(r.totaltime) || 0,
+            };
+            fields.forEach((field) => {
+                result[field] = r[field] || null;
+            });
+            return result;
+        });
+    }
+    async getJourney(websiteId, parameters, filters = {}) {
+        const { startDate, endDate, steps, startStep, endStep } = parameters;
+        let filterConditions = '';
+        const filterParams = [];
+        if (filters.path) {
+            filterConditions += ' AND website_event.url_path LIKE ?';
+            filterParams.push(`%${filters.path}%`);
+        }
+        if (filters.referrer) {
+            filterConditions += ' AND website_event.referrer_domain LIKE ?';
+            filterParams.push(`%${filters.referrer}%`);
+        }
+        if (filters.title) {
+            filterConditions += ' AND website_event.page_title LIKE ?';
+            filterParams.push(`%${filters.title}%`);
+        }
+        if (filters.country) {
+            filterConditions += ' AND session.country = ?';
+            filterParams.push(filters.country);
+        }
+        if (filters.browser) {
+            filterConditions += ' AND session.browser = ?';
+            filterParams.push(filters.browser);
+        }
+        if (filters.os) {
+            filterConditions += ' AND session.os = ?';
+            filterParams.push(filters.os);
+        }
+        if (filters.device) {
+            filterConditions += ' AND session.device = ?';
+            filterParams.push(filters.device);
+        }
+        const needJoinSession = filters.country || filters.browser || filters.os || filters.device;
+        const joinSessionClause = needJoinSession
+            ? 'LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
+            : '';
+        const selectFields = [];
+        const maxFields = [];
+        const groupByFields = [];
+        for (let i = 1; i <= steps; i++) {
+            selectFields.push(`s.e${i}`);
+            maxFields.push(`MAX(CASE WHEN event_number = ${i} THEN event ELSE NULL END) AS e${i}`);
+            groupByFields.push(`s.e${i}`);
+        }
+        let whereConditions = '';
+        const whereParams = [];
+        if (startStep) {
+            whereConditions += ' AND e1 = ?';
+            whereParams.push(startStep);
+        }
+        if (endStep) {
+            const endConditions = [];
+            for (let i = 1; i < steps; i++) {
+                const startQuery = i === 1 ? 'AND (' : 'OR ';
+                endConditions.push(`${startQuery}(e${i} = ? AND e${i + 1} IS NULL)`);
+                whereParams.push(endStep);
+            }
+            endConditions.push(`OR (e${steps} = ?))`);
+            whereParams.push(endStep);
+            whereConditions += ' ' + endConditions.join(' ');
+        }
+        const joinClause = joinSessionClause ? ` ${joinSessionClause}` : '';
+        const eventNumberSubquery = `
+      SELECT 
+        e1.visit_id,
+        e1.referrer_path,
+        COALESCE(NULLIF(e1.event_name, ''), e1.url_path) as event,
+        COUNT(DISTINCT e2.created_at) + 1 AS event_number
+      FROM website_event e1${joinClause}
+      LEFT JOIN website_event e2 
+        ON e2.visit_id = e1.visit_id 
+        AND e2.created_at < e1.created_at
+        AND e2.website_id = e1.website_id
+      WHERE e1.website_id = ?
+        AND e1.created_at BETWEEN ? AND ?
+        ${filterConditions}
+      GROUP BY e1.visit_id, e1.created_at, e1.referrer_path, e1.event_name, e1.url_path
+    `;
+        const query = `
+      SELECT ${selectFields.join(', ')},
+        COUNT(*) as count
+      FROM (
+        SELECT visit_id,
+          ${maxFields.join(', ')}
+        FROM (${eventNumberSubquery}) AS events
+        GROUP BY visit_id
+      ) s
+      WHERE 1 = 1
+        ${whereConditions}
+      GROUP BY ${groupByFields.join(', ')}
+      ORDER BY count DESC
+      LIMIT 100
+    `;
+        const queryParams = [
+            websiteId,
+            startDate,
+            endDate,
+            ...filterParams,
+            ...whereParams,
+        ];
+        const results = await this.dataSource.query(query, queryParams);
+        return results.map((row) => {
+            const items = [];
+            for (let i = 1; i <= steps; i++) {
+                const value = row[`e${i}`];
+                if (value) {
+                    items.push(value);
+                }
+            }
+            const uniqueItems = [];
+            for (let i = 0; i < items.length; i++) {
+                if (i === 0 || items[i] !== items[i - 1]) {
+                    uniqueItems.push(items[i]);
+                }
+            }
+            return {
+                items: uniqueItems,
+                count: Number(row.count) || 0,
+            };
+        });
+    }
+    async getAttribution(websiteId, parameters, filters = {}) {
+        return [];
+    }
+    async getFunnel(websiteId, parameters, filters = {}) {
+        const { startDate, endDate, window, steps } = parameters;
+        if (!steps || steps.length === 0) {
+            return [];
+        }
+        const buildFilterConditions = (tableAlias) => {
+            let conditions = '';
+            const params = [];
+            if (filters.path) {
+                conditions += ` AND ${tableAlias}.url_path LIKE ?`;
+                params.push(`%${filters.path}%`);
+            }
+            if (filters.referrer) {
+                conditions += ` AND ${tableAlias}.referrer_domain LIKE ?`;
+                params.push(`%${filters.referrer}%`);
+            }
+            if (filters.title) {
+                conditions += ` AND ${tableAlias}.page_title LIKE ?`;
+                params.push(`%${filters.title}%`);
+            }
+            if (filters.country) {
+                conditions += ' AND session.country = ?';
+                params.push(filters.country);
+            }
+            if (filters.browser) {
+                conditions += ' AND session.browser = ?';
+                params.push(filters.browser);
+            }
+            if (filters.os) {
+                conditions += ' AND session.os = ?';
+                params.push(filters.os);
+            }
+            if (filters.device) {
+                conditions += ' AND session.device = ?';
+                params.push(filters.device);
+            }
+            return { conditions, params };
+        };
+        const needJoinSession = filters.country || filters.browser || filters.os || filters.device;
+        const joinSessionClause = needJoinSession
+            ? 'LEFT JOIN session ON session.session_id = event.session_id AND session.website_id = event.website_id'
+            : '';
+        const joinSessionClauseE1 = needJoinSession
+            ? 'LEFT JOIN session ON session.session_id = e1.session_id AND session.website_id = e1.website_id'
+            : '';
+        const stepQueries = [];
+        const stepParams = [];
+        for (let i = 0; i < steps.length; i++) {
+            const step = steps[i];
+            const levelNumber = i + 1;
+            const column = step.type === 'path' ? 'url_path' : 'event_name';
+            const eventType = step.type === 'path' ? EventTypes_1.EVENT_TYPE.PAGE_VIEW : EventTypes_1.EVENT_TYPE.CUSTOM_EVENT;
+            let operator = '=';
+            let stepValue = step.value;
+            if (step.value.startsWith('*') || step.value.endsWith('*')) {
+                operator = 'LIKE';
+                stepValue = step.value.replace(/^\*|\*$/g, '%');
+            }
+            if (levelNumber === 1) {
+                const { conditions: filterConditions, params: filterParams } = buildFilterConditions('event');
+                const query = `
+          SELECT COUNT(DISTINCT event.session_id) as count
+          FROM website_event event
+          ${joinSessionClause}
+          WHERE event.website_id = ?
+            AND event.created_at BETWEEN ? AND ?
+            AND event.event_type = ?
+            AND event.${column} ${operator} ?
+            ${filterConditions}
+        `;
+                stepQueries.push(query);
+                stepParams.push([
+                    websiteId,
+                    startDate,
+                    endDate,
+                    eventType,
+                    stepValue,
+                    ...filterParams,
+                ]);
+            }
+            else {
+                const previousStep = steps[i - 1];
+                const previousColumn = previousStep.type === 'path' ? 'url_path' : 'event_name';
+                const previousEventType = previousStep.type === 'path' ? EventTypes_1.EVENT_TYPE.PAGE_VIEW : EventTypes_1.EVENT_TYPE.CUSTOM_EVENT;
+                let previousOperator = '=';
+                let previousValue = previousStep.value;
+                if (previousStep.value.startsWith('*') || previousStep.value.endsWith('*')) {
+                    previousOperator = 'LIKE';
+                    previousValue = previousStep.value.replace(/^\*|\*$/g, '%');
+                }
+                const { conditions: filterConditionsE1, params: filterParamsE1 } = buildFilterConditions('e1');
+                const query = `
+          SELECT COUNT(DISTINCT e2.session_id) as count
+          FROM (
+            SELECT DISTINCT e1.session_id, e1.created_at
+            FROM website_event e1
+            ${joinSessionClauseE1}
+            WHERE e1.website_id = ?
+              AND e1.created_at BETWEEN ? AND ?
+              AND e1.event_type = ?
+              AND e1.${previousColumn} ${previousOperator} ?
+              ${filterConditionsE1}
+          ) AS previous_step
+          INNER JOIN website_event e2
+            ON e2.session_id = previous_step.session_id
+            AND e2.website_id = ?
+            AND e2.created_at >= previous_step.created_at
+            AND e2.created_at <= DATE_ADD(previous_step.created_at, INTERVAL ? MINUTE)
+            AND e2.created_at BETWEEN ? AND ?
+            AND e2.event_type = ?
+            AND e2.${column} ${operator} ?
+        `;
+                stepQueries.push(query);
+                stepParams.push([
+                    websiteId,
+                    startDate,
+                    endDate,
+                    previousEventType,
+                    previousValue,
+                    ...filterParamsE1,
+                    websiteId,
+                    window,
+                    startDate,
+                    endDate,
+                    eventType,
+                    stepValue,
+                ]);
+            }
+        }
+        const results = [];
+        for (let i = 0; i < stepQueries.length; i++) {
+            const queryResult = await this.dataSource.query(stepQueries[i], stepParams[i]);
+            results.push({
+                level: i + 1,
+                count: Number(queryResult?.[0]?.count) || 0,
+            });
+        }
+        return steps.map((step, i) => {
+            const visitors = results[i]?.count || 0;
+            const previous = i > 0 ? results[i - 1]?.count || 0 : visitors;
+            const dropped = previous > 0 ? previous - visitors : 0;
+            const dropoff = previous > 0 ? 1 - visitors / previous : 0;
+            const firstStepCount = results[0]?.count || 0;
+            const remaining = firstStepCount > 0 ? visitors / firstStepCount : 0;
+            return {
+                ...step,
+                visitors,
+                previous,
+                dropped,
+                dropoff,
+                remaining,
+            };
+        });
+    }
+    async getGoal(websiteId, parameters, filters = {}) {
+        const { startDate, endDate, type, value } = parameters;
+        const eventType = type === 'path' ? EventTypes_1.EVENT_TYPE.PAGE_VIEW : EventTypes_1.EVENT_TYPE.CUSTOM_EVENT;
+        const column = type === 'path' ? 'url_path' : 'event_name';
+        const baseConditions = {
+            websiteId,
+            startDate,
+            endDate,
+        };
+        let filterConditions = '';
+        const filterParams = [];
+        if (filters.path) {
+            filterConditions += ' AND website_event.url_path LIKE ?';
+            filterParams.push(`%${filters.path}%`);
+        }
+        if (filters.referrer) {
+            filterConditions += ' AND website_event.referrer_domain LIKE ?';
+            filterParams.push(`%${filters.referrer}%`);
+        }
+        if (filters.title) {
+            filterConditions += ' AND website_event.page_title LIKE ?';
+            filterParams.push(`%${filters.title}%`);
+        }
+        if (filters.country) {
+            filterConditions += ' AND session.country = ?';
+            filterParams.push(filters.country);
+        }
+        if (filters.browser) {
+            filterConditions += ' AND session.browser = ?';
+            filterParams.push(filters.browser);
+        }
+        if (filters.os) {
+            filterConditions += ' AND session.os = ?';
+            filterParams.push(filters.os);
+        }
+        if (filters.device) {
+            filterConditions += ' AND session.device = ?';
+            filterParams.push(filters.device);
+        }
+        const needJoinSession = filters.country || filters.browser || filters.os || filters.device;
+        const joinSessionClause = needJoinSession
+            ? 'LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
+            : '';
+        const numQuery = `
+      SELECT COUNT(DISTINCT website_event.session_id) as num
+      FROM website_event
+      ${joinSessionClause}
+      WHERE website_event.website_id = ?
+        AND website_event.created_at BETWEEN ? AND ?
+        AND website_event.event_type = ?
+        AND website_event.${column} = ?
+        ${filterConditions}
+    `;
+        const totalQuery = `
+      SELECT COUNT(DISTINCT website_event.session_id) as total
+      FROM website_event
+      ${joinSessionClause}
+      WHERE website_event.website_id = ?
+        AND website_event.created_at BETWEEN ? AND ?
+        ${filterConditions}
+    `;
+        const numParams = [
+            websiteId,
+            startDate,
+            endDate,
+            eventType,
+            value,
+            ...filterParams,
+        ];
+        const totalParams = [
+            websiteId,
+            startDate,
+            endDate,
+            ...filterParams,
+        ];
+        const numResults = await this.dataSource.query(numQuery, numParams);
+        const totalResults = await this.dataSource.query(totalQuery, totalParams);
+        const numResult = numResults?.[0] || { num: 0 };
+        const totalResult = totalResults?.[0] || { total: 0 };
+        return {
+            num: Number(numResult.num) || 0,
+            total: Number(totalResult.total) || 0,
+        };
+    }
+    async getRevenue(websiteId, parameters, filters = {}) {
+        return {
+            chart: [],
+            total: {
+                sum: 0,
+                count: 0,
+                unique_count: 0,
+            },
+            country: [],
+        };
+    }
+    async getUtm(websiteId, parameters, filters = {}) {
+        const { startDate, endDate } = parameters;
+        const UTM_PARAMS = ['utm_campaign', 'utm_content', 'utm_medium', 'utm_source', 'utm_term'];
+        const result = {};
+        let filterConditions = '';
+        const filterParams = [];
+        if (filters.path) {
+            filterConditions += ' AND website_event.url_path LIKE ?';
+            filterParams.push(`%${filters.path}%`);
+        }
+        if (filters.referrer) {
+            filterConditions += ' AND website_event.referrer_domain LIKE ?';
+            filterParams.push(`%${filters.referrer}%`);
+        }
+        if (filters.title) {
+            filterConditions += ' AND website_event.page_title LIKE ?';
+            filterParams.push(`%${filters.title}%`);
+        }
+        if (filters.country) {
+            filterConditions += ' AND session.country = ?';
+            filterParams.push(filters.country);
+        }
+        if (filters.browser) {
+            filterConditions += ' AND session.browser = ?';
+            filterParams.push(filters.browser);
+        }
+        if (filters.os) {
+            filterConditions += ' AND session.os = ?';
+            filterParams.push(filters.os);
+        }
+        if (filters.device) {
+            filterConditions += ' AND session.device = ?';
+            filterParams.push(filters.device);
+        }
+        const needJoinSession = filters.country || filters.browser || filters.os || filters.device;
+        const joinSessionClause = needJoinSession
+            ? 'LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
+            : '';
+        for (const param of UTM_PARAMS) {
+            const query = `
+        SELECT 
+          website_event.${param} as utm,
+          COUNT(*) as views
+        FROM website_event
+        ${joinSessionClause}
+        WHERE website_event.website_id = ?
+          AND website_event.created_at BETWEEN ? AND ?
+          AND website_event.event_type = ?
+          AND COALESCE(website_event.${param}, '') != ''
+          ${filterConditions}
+        GROUP BY website_event.${param}
+        ORDER BY views DESC
+      `;
+            const queryParams = [
+                websiteId,
+                startDate,
+                endDate,
+                EventTypes_1.EVENT_TYPE.PAGE_VIEW,
+                ...filterParams,
+            ];
+            const results = await this.dataSource.query(query, queryParams);
+            result[param] = results.map((r) => ({
+                utm: r.utm,
+                views: Number(r.views) || 0,
+            }));
+        }
+        return result;
+    }
+    async getRetention(websiteId, parameters, filters = {}) {
+        return [];
+    }
+};
+exports.ReportsService = ReportsService;
+exports.ReportsService = ReportsService = __decorate([
+    (0, common_1.Injectable)(),
+    __param(0, (0, typeorm_1.InjectRepository)(report_entity_1.Report)),
+    __param(1, (0, typeorm_1.InjectRepository)(website_event_entity_1.WebsiteEvent)),
+    __param(2, (0, typeorm_1.InjectRepository)(session_entity_1.Session)),
+    __metadata("design:paramtypes", [typeorm_2.Repository,
+        typeorm_2.Repository,
+        typeorm_2.Repository,
+        typeorm_2.DataSource])
+], ReportsService);
+//# sourceMappingURL=reports.service.js.map
