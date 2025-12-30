@@ -19,7 +19,7 @@ export const TOKEN_AUTOMATIC_RENEWAL_IGNORE_LIST: Array<string> = [
 // JWT 鉴权忽略检测的接口名单
 export const JWT_IGNORE_LIST: Array<string> = [
   '/api/auth/login', // 登录
-  '/api/auth/verify', // 验证token（需要token但允许未登录访问）
+  // '/api/auth/verify', // 验证token - 移除！这个接口需要认证，不应该跳过 JWT 检查
   '/api/config', // 配置接口
   '/api/heartbeat', // 心跳接口
   '/api/send', // 数据上报接口

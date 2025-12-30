@@ -52,6 +52,6 @@ function hasPermission(role, permission) {
     if (permissions.includes(exports.PERMISSIONS.ALL)) {
         return true;
     }
-    return permissionArray.some(p => permissions.includes(p));
+    return permissionArray.some((p) => permissions.includes(p));
 }
 //# sourceMappingURL=permissions.util.js.map

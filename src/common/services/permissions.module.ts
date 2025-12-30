@@ -27,4 +27,3 @@ import { Segment } from '../../entities/segment.entity';
   exports: [PermissionsService],
 })
 export class PermissionsModule {}
-

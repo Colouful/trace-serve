@@ -116,7 +116,9 @@ let PermissionsService = class PermissionsService {
             const teamUser = await this.teamUserRepository.findOne({
                 where: { teamId: website.teamId, userId: user.id },
             });
-            return teamUser ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.WEBSITE_UPDATE) : false;
+            return teamUser
+                ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.WEBSITE_UPDATE)
+                : false;
         }
         return false;
     }
@@ -137,7 +139,9 @@ let PermissionsService = class PermissionsService {
             const teamUser = await this.teamUserRepository.findOne({
                 where: { teamId: website.teamId, userId: user.id },
             });
-            return teamUser ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.WEBSITE_DELETE) : false;
+            return teamUser
+                ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.WEBSITE_DELETE)
+                : false;
         }
         return false;
     }
@@ -152,7 +156,9 @@ let PermissionsService = class PermissionsService {
             const teamUser = await this.teamUserRepository.findOne({
                 where: { teamId: website.teamId, userId: targetUserId },
             });
-            return teamUser ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.WEBSITE_TRANSFER_TO_USER) : false;
+            return teamUser
+                ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.WEBSITE_TRANSFER_TO_USER)
+                : false;
         }
         return false;
     }
@@ -167,7 +173,9 @@ let PermissionsService = class PermissionsService {
             const teamUser = await this.teamUserRepository.findOne({
                 where: { teamId: targetTeamId, userId: user.id },
             });
-            return teamUser ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.WEBSITE_TRANSFER_TO_TEAM) : false;
+            return teamUser
+                ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.WEBSITE_TRANSFER_TO_TEAM)
+                : false;
         }
         return false;
     }
@@ -178,7 +186,9 @@ let PermissionsService = class PermissionsService {
         const teamUser = await this.teamUserRepository.findOne({
             where: { teamId, userId: user.id },
         });
-        return teamUser ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.WEBSITE_CREATE) : false;
+        return teamUser
+            ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.WEBSITE_CREATE)
+            : false;
     }
     async canCreateUser(user) {
         return user.isAdmin;
@@ -223,7 +233,9 @@ let PermissionsService = class PermissionsService {
         const teamUser = await this.teamUserRepository.findOne({
             where: { teamId, userId: user.id },
         });
-        return teamUser ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.TEAM_UPDATE) : false;
+        return teamUser
+            ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.TEAM_UPDATE)
+            : false;
     }
     async canDeleteTeam(user, teamId) {
         if (user.isAdmin) {
@@ -232,7 +244,9 @@ let PermissionsService = class PermissionsService {
         const teamUser = await this.teamUserRepository.findOne({
             where: { teamId, userId: user.id },
         });
-        return teamUser ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.TEAM_DELETE) : false;
+        return teamUser
+            ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.TEAM_DELETE)
+            : false;
     }
     async canDeleteTeamUser(user, teamId, removeUserId) {
         if (user.isAdmin) {
@@ -244,7 +258,9 @@ let PermissionsService = class PermissionsService {
         const teamUser = await this.teamUserRepository.findOne({
             where: { teamId, userId: user.id },
         });
-        return teamUser ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.TEAM_UPDATE) : false;
+        return teamUser
+            ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.TEAM_UPDATE)
+            : false;
     }
     async canViewAllTeams(user) {
         return user.isAdmin;
@@ -287,7 +303,9 @@ let PermissionsService = class PermissionsService {
             const teamUser = await this.teamUserRepository.findOne({
                 where: { teamId: link.teamId, userId: user.id },
             });
-            return teamUser ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.WEBSITE_UPDATE) : false;
+            return teamUser
+                ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.WEBSITE_UPDATE)
+                : false;
         }
         return false;
     }
@@ -308,7 +326,9 @@ let PermissionsService = class PermissionsService {
             const teamUser = await this.teamUserRepository.findOne({
                 where: { teamId: link.teamId, userId: user.id },
             });
-            return teamUser ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.WEBSITE_DELETE) : false;
+            return teamUser
+                ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.WEBSITE_DELETE)
+                : false;
         }
         return false;
     }
@@ -350,7 +370,9 @@ let PermissionsService = class PermissionsService {
             const teamUser = await this.teamUserRepository.findOne({
                 where: { teamId: pixel.teamId, userId: user.id },
             });
-            return teamUser ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.WEBSITE_UPDATE) : false;
+            return teamUser
+                ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.WEBSITE_UPDATE)
+                : false;
         }
         return false;
     }
@@ -371,7 +393,9 @@ let PermissionsService = class PermissionsService {
             const teamUser = await this.teamUserRepository.findOne({
                 where: { teamId: pixel.teamId, userId: user.id },
             });
-            return teamUser ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.WEBSITE_DELETE) : false;
+            return teamUser
+                ? (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_1.PERMISSIONS.WEBSITE_DELETE)
+                : false;
         }
         return false;
     }

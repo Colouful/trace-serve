@@ -16,7 +16,11 @@ class CreateReportDto {
 }
 exports.CreateReportDto = CreateReportDto;
 __decorate([
-    (0, swagger_1.ApiProperty)({ description: '报告ID (可选)', format: 'uuid', required: false }),
+    (0, swagger_1.ApiProperty)({
+        description: '报告ID (可选)',
+        format: 'uuid',
+        required: false,
+    }),
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsUUID)(),
     __metadata("design:type", String)

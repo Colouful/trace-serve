@@ -14,4 +14,3 @@ export class UpdatePixelDto {
   @MinLength(8)
   slug?: string;
 }
-

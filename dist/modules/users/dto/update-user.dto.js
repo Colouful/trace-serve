@@ -30,7 +30,11 @@ __decorate([
     __metadata("design:type", String)
 ], UpdateUserDto.prototype, "password", void 0);
 __decorate([
-    (0, swagger_1.ApiProperty)({ description: '角色', enum: ['admin', 'user', 'view-only'], required: false }),
+    (0, swagger_1.ApiProperty)({
+        description: '角色',
+        enum: ['admin', 'user', 'view-only'],
+        required: false,
+    }),
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),
     (0, class_validator_1.Matches)(/^(admin|user|view-only)$/i),

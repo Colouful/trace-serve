@@ -22,7 +22,7 @@ function getIpAddress(headers) {
     if (customHeader && headers.get(customHeader)) {
         return headers.get(customHeader);
     }
-    const header = exports.IP_ADDRESS_HEADERS.find(name => {
+    const header = exports.IP_ADDRESS_HEADERS.find((name) => {
         return headers.get(name);
     });
     const ip = headers.get(header);

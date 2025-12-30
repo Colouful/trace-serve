@@ -18,7 +18,10 @@ let SegmentsModule = class SegmentsModule {
 exports.SegmentsModule = SegmentsModule;
 exports.SegmentsModule = SegmentsModule = __decorate([
     (0, common_1.Module)({
-        imports: [typeorm_1.TypeOrmModule.forFeature([segment_entity_1.Segment]), (0, common_1.forwardRef)(() => websites_module_1.WebsitesModule)],
+        imports: [
+            typeorm_1.TypeOrmModule.forFeature([segment_entity_1.Segment]),
+            (0, common_1.forwardRef)(() => websites_module_1.WebsitesModule),
+        ],
         controllers: [segments_controller_1.SegmentsController],
         providers: [segments_service_1.SegmentsService],
         exports: [segments_service_1.SegmentsService],

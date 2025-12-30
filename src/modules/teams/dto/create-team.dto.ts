@@ -7,4 +7,3 @@ export class CreateTeamDto {
   @MaxLength(50)
   name: string;
 }
-

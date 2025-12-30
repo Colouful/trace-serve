@@ -16,4 +16,3 @@ export class CreateTeamUserDto {
   @IsEnum(TeamRole)
   role: TeamRole;
 }
-

@@ -11,7 +11,10 @@ import { TeamsModule } from '../teams/teams.module';
 
 @Module({
   imports: [UsersModule, WebsitesModule, TeamsModule],
-  controllers: [AdminUsersController, AdminWebsitesController, AdminTeamsController],
+  controllers: [
+    AdminUsersController,
+    AdminWebsitesController,
+    AdminTeamsController,
+  ],
 })
 export class AdminModule {}
-

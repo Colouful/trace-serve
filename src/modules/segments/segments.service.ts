@@ -13,7 +13,13 @@ export class SegmentsService {
     private segmentRepository: Repository<Segment>,
   ) {}
 
-  async findAll(websiteId: string, type?: string, page: number = 1, pageSize: number = 20, search?: string) {
+  async findAll(
+    websiteId: string,
+    type?: string,
+    page: number = 1,
+    pageSize: number = 20,
+    search?: string,
+  ) {
     const queryBuilder = this.segmentRepository.createQueryBuilder('segment');
 
     queryBuilder.where('segment.website_id = :websiteId', { websiteId });
@@ -23,7 +29,9 @@ export class SegmentsService {
     }
 
     if (search) {
-      queryBuilder.andWhere('segment.name LIKE :search', { search: `%${search}%` });
+      queryBuilder.andWhere('segment.name LIKE :search', {
+        search: `%${search}%`,
+      });
     }
 
     const skip = (page - 1) * pageSize;
@@ -77,4 +85,3 @@ export class SegmentsService {
     return this.segmentRepository.remove(segment);
   }
 }
-

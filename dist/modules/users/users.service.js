@@ -42,17 +42,26 @@ let UsersService = class UsersService {
     async findAll(page = 1, pageSize = 20, search, orderBy = 'createdAt', sortDescending = true) {
         const queryBuilder = this.userRepository.createQueryBuilder('user');
         if (search) {
-            queryBuilder.where('user.username LIKE :search', { search: `%${search}%` });
+            queryBuilder.where('user.username LIKE :search', {
+                search: `%${search}%`,
+            });
         }
         queryBuilder.andWhere('user.deletedAt IS NULL');
+        queryBuilder.loadRelationCountAndMap('user.websiteCount', 'user.websites', 'website', (qb) => qb.where('website.deletedAt IS NULL'));
         const skip = (page - 1) * pageSize;
         queryBuilder.skip(skip).take(pageSize);
         if (orderBy) {
             queryBuilder.orderBy(`user.${orderBy}`, sortDescending ? 'DESC' : 'ASC');
         }
         const [data, count] = await queryBuilder.getManyAndCount();
+        const dataWithCount = data.map((user) => ({
+            ...user,
+            _count: {
+                websites: user.websiteCount ?? 0,
+            },
+        }));
         return {
-            data,
+            data: dataWithCount,
             count,
             page,
             pageSize,
@@ -62,7 +71,12 @@ let UsersService = class UsersService {
         };
     }
     async findOne(userId, includePassword = false) {
-        const selectFields = ['id', 'username', 'role', 'createdAt'];
+        const selectFields = [
+            'id',
+            'username',
+            'role',
+            'createdAt',
+        ];
         if (includePassword) {
             selectFields.push('password');
         }
@@ -80,7 +94,12 @@ let UsersService = class UsersService {
         if (!showDeleted) {
             where.deletedAt = null;
         }
-        const selectFields = ['id', 'username', 'role', 'createdAt'];
+        const selectFields = [
+            'id',
+            'username',
+            'role',
+            'createdAt',
+        ];
         if (includePassword) {
             selectFields.push('password');
         }
@@ -142,14 +161,14 @@ let UsersService = class UsersService {
         const websites = await this.websiteRepository.find({
             where: { userId },
         });
-        const websiteIds = websites.map(w => w.id);
+        const websiteIds = websites.map((w) => w.id);
         const teams = await this.teamRepository
             .createQueryBuilder('team')
             .innerJoin('team.members', 'member')
             .where('member.userId = :userId', { userId })
             .andWhere('member.role = :role', { role: Roles_1.ROLES.TEAM_OWNER })
             .getMany();
-        const teamIds = teams.map(t => t.id);
+        const teamIds = teams.map((t) => t.id);
         const cloudMode = process.env.CLOUD_MODE === 'true';
         const queryRunner = this.dataSource.createQueryRunner();
         await queryRunner.connect();
@@ -166,17 +185,28 @@ let UsersService = class UsersService {
             }
             else {
                 if (websiteIds.length > 0) {
-                    await queryRunner.manager.delete(event_data_entity_1.EventData, { websiteId: (0, typeorm_2.In)(websiteIds) });
-                    await queryRunner.manager.delete(session_data_entity_1.SessionData, { websiteId: (0, typeorm_2.In)(websiteIds) });
-                    await queryRunner.manager.delete(website_event_entity_1.WebsiteEvent, { websiteId: (0, typeorm_2.In)(websiteIds) });
-                    await queryRunner.manager.delete(session_entity_1.Session, { websiteId: (0, typeorm_2.In)(websiteIds) });
+                    await queryRunner.manager.delete(event_data_entity_1.EventData, {
+                        websiteId: (0, typeorm_2.In)(websiteIds),
+                    });
+                    await queryRunner.manager.delete(session_data_entity_1.SessionData, {
+                        websiteId: (0, typeorm_2.In)(websiteIds),
+                    });
+                    await queryRunner.manager.delete(website_event_entity_1.WebsiteEvent, {
+                        websiteId: (0, typeorm_2.In)(websiteIds),
+                    });
+                    await queryRunner.manager.delete(session_entity_1.Session, {
+                        websiteId: (0, typeorm_2.In)(websiteIds),
+                    });
                 }
                 if (teamIds.length > 0) {
                     await queryRunner.manager
                         .createQueryBuilder()
                         .delete()
                         .from(team_user_entity_1.TeamUser)
-                        .where('teamId IN (:...teamIds) OR userId = :userId', { teamIds, userId })
+                        .where('teamId IN (:...teamIds) OR userId = :userId', {
+                        teamIds,
+                        userId,
+                    })
                         .execute();
                 }
                 else {
@@ -190,7 +220,10 @@ let UsersService = class UsersService {
                         .createQueryBuilder()
                         .delete()
                         .from(report_entity_1.Report)
-                        .where('websiteId IN (:...websiteIds) OR userId = :userId', { websiteIds, userId })
+                        .where('websiteId IN (:...websiteIds) OR userId = :userId', {
+                        websiteIds,
+                        userId,
+                    })
                         .execute();
                 }
                 else {

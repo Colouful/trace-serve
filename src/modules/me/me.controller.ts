@@ -1,5 +1,10 @@
 import { Controller, Get, Post, Body, UseGuards, Query } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { UsersService } from '../users/users.service';
 import { ChangePasswordDto } from '../users/dto/change-password.dto';
 import { JwtAuthGuard } from '../../core/guard/jwt.guard';
@@ -28,7 +33,10 @@ export class MeController {
 
   @ApiOperation({ summary: '修改密码' })
   @Post('password')
-  async changePassword(@Body() changePasswordDto: ChangePasswordDto, @CurrentUser() user: any) {
+  async changePassword(
+    @Body() changePasswordDto: ChangePasswordDto,
+    @CurrentUser() user: any,
+  ) {
     return this.usersService.changePassword(user.userId, changePasswordDto);
   }
 
@@ -69,4 +77,3 @@ export class MeController {
     );
   }
 }
-

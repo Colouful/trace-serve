@@ -10,7 +10,12 @@ import {
   UseGuards,
   ForbiddenException,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { WebsitesService } from './websites.service';
 import { WebsitesStatsService } from './websites-stats.service';
 import { WebsitesAnalyticsService } from './websites-analytics.service';
@@ -59,9 +64,14 @@ export class WebsitesController {
 
   @ApiOperation({ summary: '获取单个网站信息' })
   @Get(':websiteId')
-  async findOne(@Param('websiteId') websiteId: string, @CurrentUser() user?: any) {
+  async findOne(
+    @Param('websiteId') websiteId: string,
+    @CurrentUser() user?: any,
+  ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
@@ -70,9 +80,16 @@ export class WebsitesController {
 
   @ApiOperation({ summary: '创建网站' })
   @Post()
-  async create(@Body() createWebsiteDto: CreateWebsiteDto, @CurrentUser() user?: any) {
+  async create(
+    @Body() createWebsiteDto: CreateWebsiteDto,
+    @CurrentUser() user?: any,
+  ) {
     if (
-      (createWebsiteDto.teamId && !(await this.websitesService.canCreateTeamWebsite(user, createWebsiteDto.teamId))) ||
+      (createWebsiteDto.teamId &&
+        !(await this.websitesService.canCreateTeamWebsite(
+          user,
+          createWebsiteDto.teamId,
+        ))) ||
       !(await this.websitesService.canCreateWebsite(user))
     ) {
       throw new ForbiddenException();
@@ -97,7 +114,10 @@ export class WebsitesController {
 
   @ApiOperation({ summary: '删除网站' })
   @Delete(':websiteId')
-  async delete(@Param('websiteId') websiteId: string, @CurrentUser() user?: any) {
+  async delete(
+    @Param('websiteId') websiteId: string,
+    @CurrentUser() user?: any,
+  ) {
     if (!(await this.websitesService.canDeleteWebsite(user, websiteId))) {
       throw new ForbiddenException();
     }
@@ -108,7 +128,10 @@ export class WebsitesController {
 
   @ApiOperation({ summary: '重置网站数据' })
   @Post(':websiteId/reset')
-  async reset(@Param('websiteId') websiteId: string, @CurrentUser() user?: any) {
+  async reset(
+    @Param('websiteId') websiteId: string,
+    @CurrentUser() user?: any,
+  ) {
     if (!(await this.websitesService.canUpdateWebsite(user, websiteId))) {
       throw new ForbiddenException();
     }
@@ -124,11 +147,23 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     if (transferDto.userId) {
-      if (!(await this.websitesService.canTransferWebsiteToUser(user, websiteId, transferDto.userId))) {
+      if (
+        !(await this.websitesService.canTransferWebsiteToUser(
+          user,
+          websiteId,
+          transferDto.userId,
+        ))
+      ) {
         throw new ForbiddenException();
       }
     } else if (transferDto.teamId) {
-      if (!(await this.websitesService.canTransferWebsiteToTeam(user, websiteId, transferDto.teamId))) {
+      if (
+        !(await this.websitesService.canTransferWebsiteToTeam(
+          user,
+          websiteId,
+          transferDto.teamId,
+        ))
+      ) {
         throw new ForbiddenException();
       }
     } else {
@@ -149,21 +184,26 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
-    const startDate = startAt ? new Date(startAt) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const startDate = startAt
+      ? new Date(startAt)
+      : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const endDate = endAt ? new Date(endAt) : new Date();
 
-    const data = await this.websitesStatsService.getWebsiteStats(websiteId, startDate, endDate);
-
-    // 获取对比数据（上一周期）
-    const { startDate: compareStartDate, endDate: compareEndDate } = getCompareDate(
-      'prev',
+    const data = await this.websitesStatsService.getWebsiteStats(
+      websiteId,
       startDate,
       endDate,
     );
+
+    // 获取对比数据（上一周期）
+    const { startDate: compareStartDate, endDate: compareEndDate } =
+      getCompareDate('prev', startDate, endDate);
     const comparison = await this.websitesStatsService.getWebsiteStats(
       websiteId,
       compareStartDate,
@@ -180,7 +220,9 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
@@ -194,7 +236,9 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
@@ -216,28 +260,49 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
-    const startDate = startAt ? new Date(startAt) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const startDate = startAt
+      ? new Date(startAt)
+      : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const endDate = endAt ? new Date(endAt) : new Date();
 
     const [pageviews, sessions] = await Promise.all([
-      this.websitesAnalyticsService.getPageviewStats(websiteId, startDate, endDate, unit || 'day'),
-      this.websitesAnalyticsService.getSessionStats(websiteId, startDate, endDate, unit || 'day'),
+      this.websitesAnalyticsService.getPageviewStats(
+        websiteId,
+        startDate,
+        endDate,
+        unit || 'day',
+      ),
+      this.websitesAnalyticsService.getSessionStats(
+        websiteId,
+        startDate,
+        endDate,
+        unit || 'day',
+      ),
     ]);
 
     if (compare) {
-      const { startDate: compareStartDate, endDate: compareEndDate } = getCompareDate(
-        compare as 'prev' | 'next',
-        startDate,
-        endDate,
-      );
+      const { startDate: compareStartDate, endDate: compareEndDate } =
+        getCompareDate(compare as 'prev' | 'next', startDate, endDate);
 
       const [comparePageviews, compareSessions] = await Promise.all([
-        this.websitesAnalyticsService.getPageviewStats(websiteId, compareStartDate, compareEndDate, unit || 'day'),
-        this.websitesAnalyticsService.getSessionStats(websiteId, compareStartDate, compareEndDate, unit || 'day'),
+        this.websitesAnalyticsService.getPageviewStats(
+          websiteId,
+          compareStartDate,
+          compareEndDate,
+          unit || 'day',
+        ),
+        this.websitesAnalyticsService.getSessionStats(
+          websiteId,
+          compareStartDate,
+          compareEndDate,
+          unit || 'day',
+        ),
       ]);
 
       return {
@@ -268,14 +333,20 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
     const startDate = new Date(startAt);
     const endDate = new Date(endAt);
 
-    return this.websitesAnalyticsService.getWeeklyTraffic(websiteId, startDate, endDate);
+    return this.websitesAnalyticsService.getWeeklyTraffic(
+      websiteId,
+      startDate,
+      endDate,
+    );
   }
 
   @ApiOperation({ summary: '获取会话统计' })
@@ -289,18 +360,27 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
     const startDate = new Date(startAt);
     const endDate = new Date(endAt);
 
-    const stats = await this.websitesAnalyticsService.getWebsiteSessionStats(websiteId, startDate, endDate);
-    return Object.keys(stats).reduce((obj, key) => {
-      obj[key] = { value: stats[key] || 0 };
-      return obj;
-    }, {} as Record<string, { value: number }>);
+    const stats = await this.websitesAnalyticsService.getWebsiteSessionStats(
+      websiteId,
+      startDate,
+      endDate,
+    );
+    return Object.keys(stats).reduce(
+      (obj, key) => {
+        obj[key] = { value: stats[key] || 0 };
+        return obj;
+      },
+      {} as Record<string, { value: number }>,
+    );
   }
 
   @ApiOperation({ summary: '获取会话列表' })
@@ -320,11 +400,15 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
-    const startDate = startAt ? new Date(startAt) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const startDate = startAt
+      ? new Date(startAt)
+      : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const endDate = endAt ? new Date(endAt) : new Date();
 
     return this.websitesAnalyticsService.getWebsiteSessions(
@@ -345,11 +429,16 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
-    return this.websitesAnalyticsService.getWebsiteSession(websiteId, sessionId);
+    return this.websitesAnalyticsService.getWebsiteSession(
+      websiteId,
+      sessionId,
+    );
   }
 
   @ApiOperation({ summary: '获取事件列表' })
@@ -371,11 +460,15 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
-    const startDate = startAt ? new Date(startAt) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const startDate = startAt
+      ? new Date(startAt)
+      : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const endDate = endAt ? new Date(endAt) : new Date();
 
     return this.websitesAnalyticsService.getWebsiteEvents(
@@ -404,14 +497,23 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
-    const startDate = startAt ? new Date(startAt) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const startDate = startAt
+      ? new Date(startAt)
+      : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const endDate = endAt ? new Date(endAt) : new Date();
 
-    return this.websitesAnalyticsService.getEventStats(websiteId, startDate, endDate, unit || 'day');
+    return this.websitesAnalyticsService.getEventStats(
+      websiteId,
+      startDate,
+      endDate,
+      unit || 'day',
+    );
   }
 
   @ApiOperation({ summary: '获取指标数据' })
@@ -447,17 +549,41 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
-    const startDate = startAt ? new Date(startAt) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const startDate = startAt
+      ? new Date(startAt)
+      : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const endDate = endAt ? new Date(endAt) : new Date();
 
     // Session columns
-    const SESSION_COLUMNS = ['browser', 'os', 'device', 'screen', 'language', 'country', 'region', 'city'];
+    const SESSION_COLUMNS = [
+      'browser',
+      'os',
+      'device',
+      'screen',
+      'language',
+      'country',
+      'region',
+      'city',
+    ];
     // Event columns
-    const EVENT_COLUMNS = ['path', 'entry', 'exit', 'referrer', 'domain', 'title', 'query', 'event', 'tag', 'hostname'];
+    const EVENT_COLUMNS = [
+      'path',
+      'entry',
+      'exit',
+      'referrer',
+      'domain',
+      'title',
+      'query',
+      'event',
+      'tag',
+      'hostname',
+    ];
 
     if (SESSION_COLUMNS.includes(type)) {
       return this.websitesAnalyticsService.getSessionMetrics(
@@ -529,11 +655,15 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
-    const startDate = startAt ? new Date(startAt) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const startDate = startAt
+      ? new Date(startAt)
+      : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const endDate = endAt ? new Date(endAt) : new Date();
 
     // Map type to column
@@ -561,9 +691,14 @@ export class WebsitesController {
       throw new ForbiddenException('Invalid type');
     }
 
-    return this.websitesAnalyticsService.getValues(websiteId, column, startDate, endDate, search);
+    return this.websitesAnalyticsService.getValues(
+      websiteId,
+      column,
+      startDate,
+      endDate,
+      search,
+    );
   }
-
 
   @ApiOperation({ summary: '获取会话活动' })
   @Get(':websiteId/sessions/:sessionId/activity')
@@ -577,14 +712,21 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
     const startDate = new Date(startAt);
     const endDate = new Date(endAt);
 
-    return this.websitesAnalyticsService.getSessionActivity(websiteId, sessionId, startDate, endDate);
+    return this.websitesAnalyticsService.getSessionActivity(
+      websiteId,
+      sessionId,
+      startDate,
+      endDate,
+    );
   }
 
   @ApiOperation({ summary: '获取会话属性' })
@@ -595,7 +737,9 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
@@ -615,14 +759,21 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
     const startDate = new Date(startAt);
     const endDate = new Date(endAt);
 
-    return this.websitesAnalyticsService.getEventDataEvents(websiteId, startDate, endDate, event);
+    return this.websitesAnalyticsService.getEventDataEvents(
+      websiteId,
+      startDate,
+      endDate,
+      event,
+    );
   }
 
   @ApiOperation({ summary: '获取事件数据详情' })
@@ -633,7 +784,9 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
@@ -651,14 +804,20 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
     const startDate = new Date(startAt);
     const endDate = new Date(endAt);
 
-    return this.websitesAnalyticsService.getEventDataStats(websiteId, startDate, endDate);
+    return this.websitesAnalyticsService.getEventDataStats(
+      websiteId,
+      startDate,
+      endDate,
+    );
   }
 
   @ApiOperation({ summary: '获取事件数据属性' })
@@ -672,14 +831,20 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
     const startDate = new Date(startAt);
     const endDate = new Date(endAt);
 
-    return this.websitesAnalyticsService.getEventDataProperties(websiteId, startDate, endDate);
+    return this.websitesAnalyticsService.getEventDataProperties(
+      websiteId,
+      startDate,
+      endDate,
+    );
   }
 
   @ApiOperation({ summary: '获取事件数据值' })
@@ -697,14 +862,22 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
     const startDate = new Date(startAt);
     const endDate = new Date(endAt);
 
-    return this.websitesAnalyticsService.getEventDataValues(websiteId, propertyName, startDate, endDate, event);
+    return this.websitesAnalyticsService.getEventDataValues(
+      websiteId,
+      propertyName,
+      startDate,
+      endDate,
+      event,
+    );
   }
 
   @ApiOperation({ summary: '获取事件数据字段' })
@@ -718,14 +891,20 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
     const startDate = new Date(startAt);
     const endDate = new Date(endAt);
 
-    return this.websitesAnalyticsService.getEventDataFields(websiteId, startDate, endDate);
+    return this.websitesAnalyticsService.getEventDataFields(
+      websiteId,
+      startDate,
+      endDate,
+    );
   }
 
   @ApiOperation({ summary: '获取会话数据属性' })
@@ -735,7 +914,9 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
@@ -751,11 +932,16 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
-    return this.websitesAnalyticsService.getSessionDataValues(websiteId, propertyName);
+    return this.websitesAnalyticsService.getSessionDataValues(
+      websiteId,
+      propertyName,
+    );
   }
 
   @ApiOperation({ summary: '导出数据' })
@@ -769,29 +955,83 @@ export class WebsitesController {
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
-    if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
       throw new ForbiddenException();
     }
 
-    const startDate = startAt ? new Date(startAt) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const startDate = startAt
+      ? new Date(startAt)
+      : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const endDate = endAt ? new Date(endAt) : new Date();
 
     // Get all metrics data
-    const [events, pages, referrers, browsers, os, devices, countries] = await Promise.all([
-      this.websitesAnalyticsService.getEventMetrics(websiteId, 'event', startDate, endDate, 1000, 0),
-      this.websitesAnalyticsService.getPageviewMetrics(websiteId, 'path', startDate, endDate, 1000, 0),
-      this.websitesAnalyticsService.getPageviewMetrics(websiteId, 'referrer', startDate, endDate, 1000, 0),
-      this.websitesAnalyticsService.getSessionMetrics(websiteId, 'browser', startDate, endDate, 1000, 0),
-      this.websitesAnalyticsService.getSessionMetrics(websiteId, 'os', startDate, endDate, 1000, 0),
-      this.websitesAnalyticsService.getSessionMetrics(websiteId, 'device', startDate, endDate, 1000, 0),
-      this.websitesAnalyticsService.getSessionMetrics(websiteId, 'country', startDate, endDate, 1000, 0),
-    ]);
+    const [events, pages, referrers, browsers, os, devices, countries] =
+      await Promise.all([
+        this.websitesAnalyticsService.getEventMetrics(
+          websiteId,
+          'event',
+          startDate,
+          endDate,
+          1000,
+          0,
+        ),
+        this.websitesAnalyticsService.getPageviewMetrics(
+          websiteId,
+          'path',
+          startDate,
+          endDate,
+          1000,
+          0,
+        ),
+        this.websitesAnalyticsService.getPageviewMetrics(
+          websiteId,
+          'referrer',
+          startDate,
+          endDate,
+          1000,
+          0,
+        ),
+        this.websitesAnalyticsService.getSessionMetrics(
+          websiteId,
+          'browser',
+          startDate,
+          endDate,
+          1000,
+          0,
+        ),
+        this.websitesAnalyticsService.getSessionMetrics(
+          websiteId,
+          'os',
+          startDate,
+          endDate,
+          1000,
+          0,
+        ),
+        this.websitesAnalyticsService.getSessionMetrics(
+          websiteId,
+          'device',
+          startDate,
+          endDate,
+          1000,
+          0,
+        ),
+        this.websitesAnalyticsService.getSessionMetrics(
+          websiteId,
+          'country',
+          startDate,
+          endDate,
+          1000,
+          0,
+        ),
+      ]);
 
     // Convert to CSV format (simplified - in production, use a proper CSV library)
     const toCSV = (data: any[], headers: string[]) => {
       const rows = [headers.join(',')];
-      data.forEach(item => {
-        rows.push(headers.map(h => item[h] || '').join(','));
+      data.forEach((item) => {
+        rows.push(headers.map((h) => item[h] || '').join(','));
       });
       return rows.join('\n');
     };
@@ -811,4 +1051,3 @@ export class WebsitesController {
     return csvData;
   }
 }
-

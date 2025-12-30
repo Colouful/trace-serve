@@ -41,7 +41,8 @@ let WebsitesController = class WebsitesController {
         return this.websitesService.findOne(websiteId);
     }
     async create(createWebsiteDto, user) {
-        if ((createWebsiteDto.teamId && !(await this.websitesService.canCreateTeamWebsite(user, createWebsiteDto.teamId))) ||
+        if ((createWebsiteDto.teamId &&
+            !(await this.websitesService.canCreateTeamWebsite(user, createWebsiteDto.teamId))) ||
             !(await this.websitesService.canCreateWebsite(user))) {
             throw new common_1.ForbiddenException();
         }
@@ -87,7 +88,9 @@ let WebsitesController = class WebsitesController {
         if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
             throw new common_1.ForbiddenException();
         }
-        const startDate = startAt ? new Date(startAt) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+        const startDate = startAt
+            ? new Date(startAt)
+            : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const endDate = endAt ? new Date(endAt) : new Date();
         const data = await this.websitesStatsService.getWebsiteStats(websiteId, startDate, endDate);
         const { startDate: compareStartDate, endDate: compareEndDate } = (0, date_util_1.getCompareDate)('prev', startDate, endDate);
@@ -113,7 +116,9 @@ let WebsitesController = class WebsitesController {
         if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
             throw new common_1.ForbiddenException();
         }
-        const startDate = startAt ? new Date(startAt) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+        const startDate = startAt
+            ? new Date(startAt)
+            : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const endDate = endAt ? new Date(endAt) : new Date();
         const [pageviews, sessions] = await Promise.all([
             this.websitesAnalyticsService.getPageviewStats(websiteId, startDate, endDate, unit || 'day'),
@@ -167,7 +172,9 @@ let WebsitesController = class WebsitesController {
         if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
             throw new common_1.ForbiddenException();
         }
-        const startDate = startAt ? new Date(startAt) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+        const startDate = startAt
+            ? new Date(startAt)
+            : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const endDate = endAt ? new Date(endAt) : new Date();
         return this.websitesAnalyticsService.getWebsiteSessions(websiteId, startDate, endDate, page ? Number(page) : 1, pageSize ? Number(pageSize) : 20, search);
     }
@@ -183,7 +190,9 @@ let WebsitesController = class WebsitesController {
         if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
             throw new common_1.ForbiddenException();
         }
-        const startDate = startAt ? new Date(startAt) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+        const startDate = startAt
+            ? new Date(startAt)
+            : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const endDate = endAt ? new Date(endAt) : new Date();
         return this.websitesAnalyticsService.getWebsiteEvents(websiteId, startDate, endDate, page ? Number(page) : 1, pageSize ? Number(pageSize) : 20, search, eventType ? Number(eventType) : undefined);
     }
@@ -192,7 +201,9 @@ let WebsitesController = class WebsitesController {
         if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
             throw new common_1.ForbiddenException();
         }
-        const startDate = startAt ? new Date(startAt) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+        const startDate = startAt
+            ? new Date(startAt)
+            : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const endDate = endAt ? new Date(endAt) : new Date();
         return this.websitesAnalyticsService.getEventStats(websiteId, startDate, endDate, unit || 'day');
     }
@@ -201,10 +212,32 @@ let WebsitesController = class WebsitesController {
         if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
             throw new common_1.ForbiddenException();
         }
-        const startDate = startAt ? new Date(startAt) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+        const startDate = startAt
+            ? new Date(startAt)
+            : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const endDate = endAt ? new Date(endAt) : new Date();
-        const SESSION_COLUMNS = ['browser', 'os', 'device', 'screen', 'language', 'country', 'region', 'city'];
-        const EVENT_COLUMNS = ['path', 'entry', 'exit', 'referrer', 'domain', 'title', 'query', 'event', 'tag', 'hostname'];
+        const SESSION_COLUMNS = [
+            'browser',
+            'os',
+            'device',
+            'screen',
+            'language',
+            'country',
+            'region',
+            'city',
+        ];
+        const EVENT_COLUMNS = [
+            'path',
+            'entry',
+            'exit',
+            'referrer',
+            'domain',
+            'title',
+            'query',
+            'event',
+            'tag',
+            'hostname',
+        ];
         if (SESSION_COLUMNS.includes(type)) {
             return this.websitesAnalyticsService.getSessionMetrics(websiteId, type, startDate, endDate, limit ? Number(limit) : 500, offset ? Number(offset) : 0);
         }
@@ -241,7 +274,9 @@ let WebsitesController = class WebsitesController {
         if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
             throw new common_1.ForbiddenException();
         }
-        const startDate = startAt ? new Date(startAt) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+        const startDate = startAt
+            ? new Date(startAt)
+            : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const endDate = endAt ? new Date(endAt) : new Date();
         const columnMap = {
             browser: 'browser',
@@ -354,7 +389,9 @@ let WebsitesController = class WebsitesController {
         if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
             throw new common_1.ForbiddenException();
         }
-        const startDate = startAt ? new Date(startAt) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+        const startDate = startAt
+            ? new Date(startAt)
+            : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const endDate = endAt ? new Date(endAt) : new Date();
         const [events, pages, referrers, browsers, os, devices, countries] = await Promise.all([
             this.websitesAnalyticsService.getEventMetrics(websiteId, 'event', startDate, endDate, 1000, 0),
@@ -367,8 +404,8 @@ let WebsitesController = class WebsitesController {
         ]);
         const toCSV = (data, headers) => {
             const rows = [headers.join(',')];
-            data.forEach(item => {
-                rows.push(headers.map(h => item[h] || '').join(','));
+            data.forEach((item) => {
+                rows.push(headers.map((h) => item[h] || '').join(','));
             });
             return rows.join('\n');
         };

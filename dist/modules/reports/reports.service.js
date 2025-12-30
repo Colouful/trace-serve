@@ -35,7 +35,9 @@ let ReportsService = class ReportsService {
             queryBuilder.andWhere('report.type = :type', { type });
         }
         if (search) {
-            queryBuilder.andWhere('report.name LIKE :search', { search: `%${search}%` });
+            queryBuilder.andWhere('report.name LIKE :search', {
+                search: `%${search}%`,
+            });
         }
         const skip = (page - 1) * pageSize;
         queryBuilder.skip(skip).take(pageSize);
@@ -99,13 +101,24 @@ let ReportsService = class ReportsService {
             event: 'website_event.event_name',
             tag: 'website_event.tag',
         };
-        const SESSION_COLUMNS = ['browser', 'os', 'device', 'screen', 'language', 'country', 'city', 'region'];
+        const SESSION_COLUMNS = [
+            'browser',
+            'os',
+            'device',
+            'screen',
+            'language',
+            'country',
+            'city',
+            'region',
+        ];
         const needJoinSession = fields.some((name) => SESSION_COLUMNS.includes(name));
         const parseFields = (fields) => {
-            return fields.map((name) => {
+            return fields
+                .map((name) => {
                 const column = FILTER_COLUMNS[name] || `website_event.${name}`;
                 return `${column} as "${name}"`;
-            }).join(', ');
+            })
+                .join(', ');
         };
         const parseFieldsByName = (fields) => {
             return fields.map((name) => `"${name}"`).join(', ');
@@ -401,10 +414,13 @@ let ReportsService = class ReportsService {
             else {
                 const previousStep = steps[i - 1];
                 const previousColumn = previousStep.type === 'path' ? 'url_path' : 'event_name';
-                const previousEventType = previousStep.type === 'path' ? EventTypes_1.EVENT_TYPE.PAGE_VIEW : EventTypes_1.EVENT_TYPE.CUSTOM_EVENT;
+                const previousEventType = previousStep.type === 'path'
+                    ? EventTypes_1.EVENT_TYPE.PAGE_VIEW
+                    : EventTypes_1.EVENT_TYPE.CUSTOM_EVENT;
                 let previousOperator = '=';
                 let previousValue = previousStep.value;
-                if (previousStep.value.startsWith('*') || previousStep.value.endsWith('*')) {
+                if (previousStep.value.startsWith('*') ||
+                    previousStep.value.endsWith('*')) {
                     previousOperator = 'LIKE';
                     previousValue = previousStep.value.replace(/^\*|\*$/g, '%');
                 }
@@ -569,7 +585,13 @@ let ReportsService = class ReportsService {
     }
     async getUtm(websiteId, parameters, filters = {}) {
         const { startDate, endDate } = parameters;
-        const UTM_PARAMS = ['utm_campaign', 'utm_content', 'utm_medium', 'utm_source', 'utm_term'];
+        const UTM_PARAMS = [
+            'utm_campaign',
+            'utm_content',
+            'utm_medium',
+            'utm_source',
+            'utm_term',
+        ];
         const result = {};
         let filterConditions = '';
         const filterParams = [];
@@ -649,16 +671,12 @@ let ReportsService = class ReportsService {
         else if (endDate && typeof endDate === 'number') {
             endDate = new Date(endDate);
         }
-        if (!startDate || !endDate || isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
-            console.error('Invalid date range:', { startDate, endDate });
+        if (!startDate ||
+            !endDate ||
+            isNaN(startDate.getTime()) ||
+            isNaN(endDate.getTime())) {
             return [];
         }
-        console.log('Processing retention query:', {
-            websiteId,
-            startDate: startDate.toISOString(),
-            endDate: endDate.toISOString(),
-            filters,
-        });
         let filterConditions = '';
         const filterParams = [];
         if (filters.path) {
@@ -809,8 +827,6 @@ let ReportsService = class ReportsService {
         ];
         try {
             const result = await this.dataSource.query(cohortQuery, queryParams);
-            console.log('Retention query result:', JSON.stringify(result, null, 2));
-            console.log('Query params:', queryParams);
             const formattedResult = result.map((row) => {
                 let dateStr = row.date;
                 if (dateStr instanceof Date) {
@@ -827,7 +843,6 @@ let ReportsService = class ReportsService {
                     percentage: Number(row.percentage) || 0,
                 };
             });
-            console.log('Formatted retention result:', JSON.stringify(formattedResult, null, 2));
             return formattedResult;
         }
         catch (error) {

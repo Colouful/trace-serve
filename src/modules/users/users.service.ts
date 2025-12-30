@@ -1,4 +1,11 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Inject, forwardRef } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  forwardRef,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Like, DataSource, In } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
@@ -37,14 +44,30 @@ export class UsersService {
     private permissionsService: PermissionsService,
   ) {}
 
-  async findAll(page: number = 1, pageSize: number = 20, search?: string, orderBy: string = 'createdAt', sortDescending: boolean = true) {
+  async findAll(
+    page: number = 1,
+    pageSize: number = 20,
+    search?: string,
+    orderBy: string = 'createdAt',
+    sortDescending: boolean = true,
+  ) {
     const queryBuilder = this.userRepository.createQueryBuilder('user');
 
     if (search) {
-      queryBuilder.where('user.username LIKE :search', { search: `%${search}%` });
+      queryBuilder.where('user.username LIKE :search', {
+        search: `%${search}%`,
+      });
     }
 
     queryBuilder.andWhere('user.deletedAt IS NULL');
+
+    // 添加网站数量统计（使用 loadRelationCountAndMap）
+    queryBuilder.loadRelationCountAndMap(
+      'user.websiteCount',
+      'user.websites',
+      'website',
+      (qb) => qb.where('website.deletedAt IS NULL'),
+    );
 
     const skip = (page - 1) * pageSize;
     queryBuilder.skip(skip).take(pageSize);
@@ -55,8 +78,16 @@ export class UsersService {
 
     const [data, count] = await queryBuilder.getManyAndCount();
 
+    // 将 websiteCount 转换为 _count 格式
+    const dataWithCount = data.map((user: any) => ({
+      ...user,
+      _count: {
+        websites: user.websiteCount ?? 0,
+      },
+    }));
+
     return {
-      data,
+      data: dataWithCount,
       count,
       page,
       pageSize,
@@ -67,7 +98,12 @@ export class UsersService {
   }
 
   async findOne(userId: string, includePassword: boolean = false) {
-    const selectFields: (keyof User)[] = ['id', 'username', 'role', 'createdAt'];
+    const selectFields: (keyof User)[] = [
+      'id',
+      'username',
+      'role',
+      'createdAt',
+    ];
     if (includePassword) {
       selectFields.push('password');
     }
@@ -84,13 +120,22 @@ export class UsersService {
     return user;
   }
 
-  async findByUsername(username: string, includePassword: boolean = false, showDeleted: boolean = false) {
+  async findByUsername(
+    username: string,
+    includePassword: boolean = false,
+    showDeleted: boolean = false,
+  ) {
     const where: any = { username };
     if (!showDeleted) {
       where.deletedAt = null;
     }
 
-    const selectFields: (keyof User)[] = ['id', 'username', 'role', 'createdAt'];
+    const selectFields: (keyof User)[] = [
+      'id',
+      'username',
+      'role',
+      'createdAt',
+    ];
     if (includePassword) {
       selectFields.push('password');
     }
@@ -102,7 +147,11 @@ export class UsersService {
   }
 
   async create(createUserDto: CreateUserDto) {
-    const existingUser = await this.findByUsername(createUserDto.username, false, true);
+    const existingUser = await this.findByUsername(
+      createUserDto.username,
+      false,
+      true,
+    );
 
     if (existingUser) {
       throw new BadRequestException('User already exists');
@@ -173,7 +222,7 @@ export class UsersService {
       where: { userId },
     });
 
-    const websiteIds = websites.map(w => w.id);
+    const websiteIds = websites.map((w) => w.id);
 
     const teams = await this.teamRepository
       .createQueryBuilder('team')
@@ -182,7 +231,7 @@ export class UsersService {
       .andWhere('member.role = :role', { role: ROLES.TEAM_OWNER })
       .getMany();
 
-    const teamIds = teams.map(t => t.id);
+    const teamIds = teams.map((t) => t.id);
     const cloudMode = process.env.CLOUD_MODE === 'true';
 
     const queryRunner = this.dataSource.createQueryRunner();
@@ -193,19 +242,35 @@ export class UsersService {
       if (cloudMode) {
         // Cloud mode: soft delete
         if (websiteIds.length > 0) {
-          await queryRunner.manager.update(Website, { id: In(websiteIds) }, { deletedAt: new Date() });
+          await queryRunner.manager.update(
+            Website,
+            { id: In(websiteIds) },
+            { deletedAt: new Date() },
+          );
         }
-        await queryRunner.manager.update(User, { id: userId }, {
-          username: uuid(),
-          deletedAt: new Date(),
-        });
+        await queryRunner.manager.update(
+          User,
+          { id: userId },
+          {
+            username: uuid(),
+            deletedAt: new Date(),
+          },
+        );
       } else {
         // Regular mode: hard delete
         if (websiteIds.length > 0) {
-          await queryRunner.manager.delete(EventData, { websiteId: In(websiteIds) });
-          await queryRunner.manager.delete(SessionData, { websiteId: In(websiteIds) });
-          await queryRunner.manager.delete(WebsiteEvent, { websiteId: In(websiteIds) });
-          await queryRunner.manager.delete(Session, { websiteId: In(websiteIds) });
+          await queryRunner.manager.delete(EventData, {
+            websiteId: In(websiteIds),
+          });
+          await queryRunner.manager.delete(SessionData, {
+            websiteId: In(websiteIds),
+          });
+          await queryRunner.manager.delete(WebsiteEvent, {
+            websiteId: In(websiteIds),
+          });
+          await queryRunner.manager.delete(Session, {
+            websiteId: In(websiteIds),
+          });
         }
 
         // Delete team users - either in teams owned by user, or user's own team memberships
@@ -214,7 +279,10 @@ export class UsersService {
             .createQueryBuilder()
             .delete()
             .from(TeamUser)
-            .where('teamId IN (:...teamIds) OR userId = :userId', { teamIds, userId })
+            .where('teamId IN (:...teamIds) OR userId = :userId', {
+              teamIds,
+              userId,
+            })
             .execute();
         } else {
           await queryRunner.manager.delete(TeamUser, { userId });
@@ -229,7 +297,10 @@ export class UsersService {
             .createQueryBuilder()
             .delete()
             .from(Report)
-            .where('websiteId IN (:...websiteIds) OR userId = :userId', { websiteIds, userId })
+            .where('websiteId IN (:...websiteIds) OR userId = :userId', {
+              websiteIds,
+              userId,
+            })
             .execute();
         } else {
           await queryRunner.manager.delete(Report, { userId });
@@ -288,4 +359,3 @@ export class UsersService {
     });
   }
 }
-

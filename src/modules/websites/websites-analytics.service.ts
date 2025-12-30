@@ -925,10 +925,13 @@ export class WebsitesAnalyticsService {
         startDate,
         endDate,
       })
-      .andWhere('(event.created_at IS NULL OR event.created_at BETWEEN :startDate AND :endDate)', {
-        startDate,
-        endDate,
-      })
+      .andWhere(
+        '(event.created_at IS NULL OR event.created_at BETWEEN :startDate AND :endDate)',
+        {
+          startDate,
+          endDate,
+        },
+      )
       .groupBy('event.event_name')
       .addGroupBy('eventData.data_key')
       .orderBy('total', 'DESC')

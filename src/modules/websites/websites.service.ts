@@ -1,4 +1,11 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Inject, forwardRef } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  forwardRef,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, In } from 'typeorm';
 import { Website } from '../../entities/website.entity';
@@ -52,10 +59,13 @@ export class WebsitesService {
       queryBuilder
         .leftJoin('website.team', 'team')
         .leftJoin('team.members', 'member')
-        .where('(website.userId = :userId OR (member.userId = :userId AND member.role = :role))', {
-          userId,
-          role: 'team-owner',
-        });
+        .where(
+          '(website.userId = :userId OR (member.userId = :userId AND member.role = :role))',
+          {
+            userId,
+            role: 'team-owner',
+          },
+        );
     } else {
       queryBuilder.where('website.userId = :userId', { userId });
     }
@@ -112,14 +122,22 @@ export class WebsitesService {
     queryBuilder.skip(skip).take(pageSize);
 
     if (orderBy) {
-      queryBuilder.orderBy(`website.${orderBy}`, sortDescending ? 'DESC' : 'ASC');
+      queryBuilder.orderBy(
+        `website.${orderBy}`,
+        sortDescending ? 'DESC' : 'ASC',
+      );
     }
 
     queryBuilder.leftJoinAndSelect('website.user', 'user');
     queryBuilder.leftJoinAndSelect('website.team', 'team');
-    queryBuilder.leftJoinAndSelect('team.members', 'member', 'member.role = :role', {
-      role: 'team-owner',
-    });
+    queryBuilder.leftJoinAndSelect(
+      'team.members',
+      'member',
+      'member.role = :role',
+      {
+        role: 'team-owner',
+      },
+    );
 
     const [data, count] = await queryBuilder.getManyAndCount();
 
@@ -198,7 +216,10 @@ export class WebsitesService {
       await this.websiteRepository.update(websiteId, data);
       return this.findOne(websiteId);
     } catch (error: any) {
-      if (error.message?.toLowerCase().includes('unique constraint') && error.message.includes('share_id')) {
+      if (
+        error.message?.toLowerCase().includes('unique constraint') &&
+        error.message.includes('share_id')
+      ) {
         throw new BadRequestException('That share ID is already taken.');
       }
       throw error;
@@ -219,7 +240,11 @@ export class WebsitesService {
       await queryRunner.manager.delete(SessionData, { websiteId });
       await queryRunner.manager.delete(WebsiteEvent, { websiteId });
       await queryRunner.manager.delete(Session, { websiteId });
-      await queryRunner.manager.update(Website, { id: websiteId }, { resetAt: new Date() });
+      await queryRunner.manager.update(
+        Website,
+        { id: websiteId },
+        { resetAt: new Date() },
+      );
 
       await queryRunner.commitTransaction();
       return this.findOne(websiteId);
@@ -249,7 +274,11 @@ export class WebsitesService {
       await queryRunner.manager.delete(Segment, { websiteId });
 
       if (cloudMode) {
-        await queryRunner.manager.update(Website, { id: websiteId }, { deletedAt: new Date() });
+        await queryRunner.manager.update(
+          Website,
+          { id: websiteId },
+          { deletedAt: new Date() },
+        );
       } else {
         await queryRunner.manager.delete(Website, { id: websiteId });
       }
@@ -287,7 +316,11 @@ export class WebsitesService {
     });
   }
 
-  async canViewWebsite(user: any, websiteId: string, shareToken?: { websiteId: string }): Promise<boolean> {
+  async canViewWebsite(
+    user: any,
+    websiteId: string,
+    shareToken?: { websiteId: string },
+  ): Promise<boolean> {
     // 如果 user 为空或没有 userId，则无法查看网站
     if (!user || !user.userId) {
       return false;
@@ -336,7 +369,11 @@ export class WebsitesService {
     );
   }
 
-  async canTransferWebsiteToUser(user: any, websiteId: string, targetUserId: string): Promise<boolean> {
+  async canTransferWebsiteToUser(
+    user: any,
+    websiteId: string,
+    targetUserId: string,
+  ): Promise<boolean> {
     return this.permissionsService.canTransferWebsiteToUser(
       { id: user.userId, role: user.role, isAdmin: user.isAdmin },
       websiteId,
@@ -344,7 +381,11 @@ export class WebsitesService {
     );
   }
 
-  async canTransferWebsiteToTeam(user: any, websiteId: string, targetTeamId: string): Promise<boolean> {
+  async canTransferWebsiteToTeam(
+    user: any,
+    websiteId: string,
+    targetTeamId: string,
+  ): Promise<boolean> {
     return this.permissionsService.canTransferWebsiteToTeam(
       { id: user.userId, role: user.role, isAdmin: user.isAdmin },
       websiteId,
@@ -352,4 +393,3 @@ export class WebsitesService {
     );
   }
 }
-

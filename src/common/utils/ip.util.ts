@@ -20,7 +20,7 @@ export function getIpAddress(headers: Headers): string | null {
     return headers.get(customHeader);
   }
 
-  const header = IP_ADDRESS_HEADERS.find(name => {
+  const header = IP_ADDRESS_HEADERS.find((name) => {
     return headers.get(name);
   });
 
@@ -57,4 +57,3 @@ export function stripPort(ip: string): string {
 
   return ip;
 }
-

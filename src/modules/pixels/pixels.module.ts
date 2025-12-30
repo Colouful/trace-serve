@@ -18,4 +18,3 @@ import { SendModule } from '../send/send.module';
   exports: [PixelsService],
 })
 export class PixelsModule {}
-

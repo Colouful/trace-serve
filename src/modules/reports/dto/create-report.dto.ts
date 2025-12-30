@@ -1,8 +1,18 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsObject, IsOptional, IsUUID, MaxLength } from 'class-validator';
+import {
+  IsString,
+  IsObject,
+  IsOptional,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 
 export class CreateReportDto {
-  @ApiProperty({ description: '报告ID (可选)', format: 'uuid', required: false })
+  @ApiProperty({
+    description: '报告ID (可选)',
+    format: 'uuid',
+    required: false,
+  })
   @IsOptional()
   @IsUUID()
   id?: string;
@@ -29,4 +39,3 @@ export class CreateReportDto {
   @IsObject()
   parameters: Record<string, any>;
 }
-

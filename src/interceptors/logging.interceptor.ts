@@ -41,22 +41,33 @@ export class LoggingInterceptor implements NestInterceptor {
     const safeStringify = (obj: any): string => {
       try {
         const seen = new WeakSet();
-        return JSON.stringify(obj, (key, value) => {
-          if (typeof value === 'object' && value !== null) {
-            if (seen.has(value)) {
-              return '[Circular]';
+        return JSON.stringify(
+          obj,
+          (key, value) => {
+            if (typeof value === 'object' && value !== null) {
+              if (seen.has(value)) {
+                return '[Circular]';
+              }
+              seen.add(value);
             }
-            seen.add(value);
-          }
-          // 过滤掉 Socket 等复杂对象
-          if (value && typeof value === 'object' && value.constructor) {
-            const constructorName = value.constructor.name;
-            if (['Socket', 'Server', 'IncomingMessage', 'ServerResponse'].includes(constructorName)) {
-              return `[${constructorName}]`;
+            // 过滤掉 Socket 等复杂对象
+            if (value && typeof value === 'object' && value.constructor) {
+              const constructorName = value.constructor.name;
+              if (
+                [
+                  'Socket',
+                  'Server',
+                  'IncomingMessage',
+                  'ServerResponse',
+                ].includes(constructorName)
+              ) {
+                return `[${constructorName}]`;
+              }
             }
-          }
-          return value;
-        }, 2);
+            return value;
+          },
+          2,
+        );
       } catch (error) {
         return `[Stringify Error: ${error.message}]`;
       }

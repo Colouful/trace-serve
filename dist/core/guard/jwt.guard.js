@@ -33,31 +33,6 @@ let JwtAuthGuard = JwtAuthGuard_1 = class JwtAuthGuard extends (0, passport_1.Au
         const request = ctx.getRequest();
         this.requestUrl = request.url;
         this.request = request;
-        const authHeader = request.headers?.authorization;
-        const allHeaders = request.headers || {};
-        this.logger.log(`=== JWT Guard Debug ===`);
-        this.logger.log(`Request URL: ${this.requestUrl}`);
-        this.logger.log(`Request Method: ${request.method}`);
-        this.logger.log(`All Headers Keys: ${Object.keys(allHeaders).join(', ')}`);
-        this.logger.log(`Authorization header: ${authHeader ? 'Present' : 'Missing'}`);
-        if (authHeader) {
-            this.logger.log(`Authorization header value: ${authHeader}`);
-            this.logger.log(`Authorization header length: ${authHeader.length}`);
-            this.logger.log(`Authorization header starts with Bearer: ${authHeader.startsWith('Bearer ')}`);
-            if (authHeader.startsWith('Bearer ')) {
-                const token = authHeader.substring(7);
-                this.logger.log(`Token length: ${token.length}`);
-                this.logger.log(`Token preview: ${token.substring(0, 20)}...`);
-            }
-            else {
-                this.logger.warn(`Authorization header does NOT start with 'Bearer '`);
-            }
-        }
-        else {
-            this.logger.warn(`Authorization header is MISSING`);
-            this.logger.warn(`Available headers: ${JSON.stringify(Object.keys(allHeaders))}`);
-        }
-        this.logger.log(`=== End JWT Guard Debug ===`);
         return request;
     }
     canActivate(context) {
@@ -72,17 +47,13 @@ let JwtAuthGuard = JwtAuthGuard_1 = class JwtAuthGuard extends (0, passport_1.Au
     }
     handleRequest(err, user, info, context) {
         if (context) {
-            const isPublic = this.reflector.getAllAndOverride(public_decorator_1.IS_PUBLIC_KEY, [
-                context.getHandler(),
-                context.getClass(),
-            ]);
+            const isPublic = this.reflector.getAllAndOverride(public_decorator_1.IS_PUBLIC_KEY, [context.getHandler(), context.getClass()]);
             if (isPublic) {
                 return {};
             }
         }
         const url = this.requestUrl.split('?')[0];
         if (ApiWriteList.JWT_IGNORE_LIST.includes(url)) {
-            this.logger.debug(`Skipping JWT auth for URL: ${url}`);
             return {};
         }
         const shouldSkip = ApiWriteList.JWT_IGNORE_LIST.some((ignorePath) => {
@@ -91,7 +62,6 @@ let JwtAuthGuard = JwtAuthGuard_1 = class JwtAuthGuard extends (0, passport_1.Au
             return regex.test(url);
         });
         if (shouldSkip) {
-            this.logger.debug(`Skipping JWT auth for URL: ${url} (matched pattern)`);
             return {};
         }
         let shareToken = null;
@@ -104,16 +74,13 @@ let JwtAuthGuard = JwtAuthGuard_1 = class JwtAuthGuard extends (0, passport_1.Au
                     const decoded = jwt.verify(shareTokenHeader, secret);
                     if (decoded && decoded.websiteId) {
                         shareToken = { websiteId: decoded.websiteId };
-                        this.logger.debug(`ShareToken found: websiteId=${decoded.websiteId}`);
                     }
                 }
                 catch (e) {
-                    this.logger.debug(`Failed to parse shareToken: ${e?.message || e}`);
                 }
             }
         }
         if (shareToken) {
-            this.logger.debug(`Allowing access with shareToken for URL: ${url}`);
             return {
                 shareToken,
             };
@@ -136,7 +103,6 @@ let JwtAuthGuard = JwtAuthGuard_1 = class JwtAuthGuard extends (0, passport_1.Au
             isAdmin: user?.role === 'admin',
             shareToken,
         };
-        this.logger.debug(`JWT Auth Success: User ID ${user?.userId}, Role: ${user?.role}`);
         return userWithAdmin;
     }
 };

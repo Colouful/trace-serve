@@ -14,10 +14,13 @@ export class UpdateUserDto {
   @MaxLength(255)
   password?: string;
 
-  @ApiProperty({ description: '角色', enum: ['admin', 'user', 'view-only'], required: false })
+  @ApiProperty({
+    description: '角色',
+    enum: ['admin', 'user', 'view-only'],
+    required: false,
+  })
   @IsOptional()
   @IsString()
   @Matches(/^(admin|user|view-only)$/i)
   role?: string;
 }
-

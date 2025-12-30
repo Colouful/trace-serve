@@ -1,7 +1,6 @@
 import { Repository } from 'typeorm';
 import { TeamsService } from './teams.service';
 import { CreateTeamDto } from './dto/create-team.dto';
-import { UpdateTeamDto } from './dto/update-team.dto';
 import { JoinTeamDto } from './dto/join-team.dto';
 import { CreateTeamUserDto } from './dto/create-team-user.dto';
 import { UpdateTeamUserDto } from './dto/update-team-user.dto';
@@ -20,12 +19,7 @@ export declare class TeamsController {
         orderBy: string;
         search: string;
     }>;
-    findOne(teamId: string, user?: any): Promise<import("../../entities").Team>;
     create(createTeamDto: CreateTeamDto, user?: any): Promise<import("../../entities").Team>;
-    update(teamId: string, updateTeamDto: UpdateTeamDto, user?: any): Promise<import("../../entities").Team>;
-    delete(teamId: string, user?: any): Promise<{
-        message: string;
-    }>;
     joinTeam(joinTeamDto: JoinTeamDto, user?: any): Promise<import("../../entities").TeamUser>;
     getTeamUsers(teamId: string, page?: number, pageSize?: number, search?: string, user?: any): Promise<{
         data: import("../../entities").TeamUser[];
@@ -61,4 +55,5 @@ export declare class TeamsController {
         pageSize: number;
         search: string;
     }>;
+    findOne(teamId: string, user?: any): Promise<import("../../entities").Team>;
 }

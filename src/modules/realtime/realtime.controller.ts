@@ -1,4 +1,11 @@
-import { Controller, Get, Param, Query, UseGuards, ForbiddenException } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  Query,
+  UseGuards,
+  ForbiddenException,
+} from '@nestjs/common';
 import { ApiQuery } from '@nestjs/swagger';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../core/guard/jwt.guard';
@@ -36,4 +43,3 @@ export class RealtimeController {
     return this.realtimeService.getRealtimeData(websiteId, startDate, endDate);
   }
 }
-

@@ -41,4 +41,3 @@ export class TeamUser {
   @JoinColumn({ name: 'user_id' })
   user: User;
 }
-

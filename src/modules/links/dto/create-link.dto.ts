@@ -27,4 +27,3 @@ export class CreateLinkDto {
   @IsUUID()
   teamId?: string;
 }
-

@@ -1,8 +1,23 @@
-import { Controller, Post, Get, Body, UseGuards, Request, UnauthorizedException } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  Controller,
+  Post,
+  Get,
+  Body,
+  Query,
+  UseGuards,
+  Request,
+  UnauthorizedException,
+} from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { JwtAuthGuard } from '../../core/guard/jwt.guard';
+import { Public } from '../../common/public.decorator';
 
 @ApiTags('认证')
 @Controller('auth')
@@ -10,6 +25,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @ApiOperation({ summary: '用户登录' })
+  @Public()
   @Post('login')
   async login(@Body() loginDto: LoginDto) {
     const user = await this.authService.validateUser(
@@ -51,5 +67,12 @@ export class AuthController {
     // 返回用户信息和token
     return this.authService.verify(req.user.userId);
   }
-}
 
+  @ApiOperation({ summary: '免密登录（CAS ticket）' })
+  @Public()
+  @Get('ticket-login')
+  @ApiQuery({ name: 'ticket', required: true, description: 'CAS返回的ticket' })
+  async passwordlessLogin(@Query('ticket') ticket: string) {
+    return this.authService.passwordlessLoginByTicket(ticket);
+  }
+}

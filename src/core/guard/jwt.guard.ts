@@ -35,41 +35,6 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     const request = ctx.getRequest();
     this.requestUrl = request.url;
     this.request = request;
-
-    // 详细的调试日志：检查Authorization头
-    const authHeader = request.headers?.authorization;
-    const allHeaders = request.headers || {};
-
-    this.logger.log(`=== JWT Guard Debug ===`);
-    this.logger.log(`Request URL: ${this.requestUrl}`);
-    this.logger.log(`Request Method: ${request.method}`);
-    this.logger.log(`All Headers Keys: ${Object.keys(allHeaders).join(', ')}`);
-    this.logger.log(
-      `Authorization header: ${authHeader ? 'Present' : 'Missing'}`,
-    );
-
-    if (authHeader) {
-      this.logger.log(`Authorization header value: ${authHeader}`);
-      this.logger.log(`Authorization header length: ${authHeader.length}`);
-      this.logger.log(
-        `Authorization header starts with Bearer: ${authHeader.startsWith('Bearer ')}`,
-      );
-
-      if (authHeader.startsWith('Bearer ')) {
-        const token = authHeader.substring(7);
-        this.logger.log(`Token length: ${token.length}`);
-        this.logger.log(`Token preview: ${token.substring(0, 20)}...`);
-      } else {
-        this.logger.warn(`Authorization header does NOT start with 'Bearer '`);
-      }
-    } else {
-      this.logger.warn(`Authorization header is MISSING`);
-      this.logger.warn(
-        `Available headers: ${JSON.stringify(Object.keys(allHeaders))}`,
-      );
-    }
-    this.logger.log(`=== End JWT Guard Debug ===`);
-
     return request;
   }
 
@@ -87,13 +52,18 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     return super.canActivate(context) as boolean | Promise<boolean>;
   }
 
-  handleRequest<User>(err, user: User, info: any, context?: ExecutionContext): User {
+  handleRequest<User>(
+    err,
+    user: User,
+    info: any,
+    context?: ExecutionContext,
+  ): User {
     // 检查是否有 @Public() 装饰器
     if (context) {
-      const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-        context.getHandler(),
-        context.getClass(),
-      ]);
+      const isPublic = this.reflector.getAllAndOverride<boolean>(
+        IS_PUBLIC_KEY,
+        [context.getHandler(), context.getClass()],
+      );
 
       if (isPublic) {
         return {} as User;
@@ -106,7 +76,6 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
 
     // 检查精确匹配
     if (ApiWriteList.JWT_IGNORE_LIST.includes(url)) {
-      this.logger.debug(`Skipping JWT auth for URL: ${url}`);
       return {} as User;
     }
 
@@ -119,7 +88,6 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     });
 
     if (shouldSkip) {
-      this.logger.debug(`Skipping JWT auth for URL: ${url} (matched pattern)`);
       return {} as User;
     }
 
@@ -136,19 +104,15 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
           const decoded = jwt.verify(shareTokenHeader, secret) as any;
           if (decoded && decoded.websiteId) {
             shareToken = { websiteId: decoded.websiteId };
-            this.logger.debug(
-              `ShareToken found: websiteId=${decoded.websiteId}`,
-            );
           }
         } catch (e: any) {
-          this.logger.debug(`Failed to parse shareToken: ${e?.message || e}`);
+          // Failed to parse shareToken, ignore
         }
       }
     }
 
     // 如果有 shareToken，允许访问（即使没有 user）
     if (shareToken) {
-      this.logger.debug(`Allowing access with shareToken for URL: ${url}`);
       return {
         shareToken,
       } as User;
@@ -179,9 +143,6 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
       shareToken,
     };
 
-    this.logger.debug(
-      `JWT Auth Success: User ID ${(user as any)?.userId}, Role: ${(user as any)?.role}`,
-    );
     return userWithAdmin as User;
   }
 }

@@ -29,7 +29,9 @@ let SegmentsService = class SegmentsService {
             queryBuilder.andWhere('segment.type = :type', { type });
         }
         if (search) {
-            queryBuilder.andWhere('segment.name LIKE :search', { search: `%${search}%` });
+            queryBuilder.andWhere('segment.name LIKE :search', {
+                search: `%${search}%`,
+            });
         }
         const skip = (page - 1) * pageSize;
         queryBuilder.skip(skip).take(pageSize);

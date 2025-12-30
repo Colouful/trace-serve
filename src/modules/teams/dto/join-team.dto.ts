@@ -7,4 +7,3 @@ export class JoinTeamDto {
   @MaxLength(50)
   accessCode: string;
 }
-

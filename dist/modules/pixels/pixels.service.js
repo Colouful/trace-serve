@@ -28,7 +28,9 @@ let PixelsService = class PixelsService {
     }
     async findAll(userId, page = 1, pageSize = 20, search) {
         const queryBuilder = this.pixelRepository.createQueryBuilder('pixel');
-        queryBuilder.where('pixel.userId = :userId', { userId }).andWhere('pixel.deletedAt IS NULL');
+        queryBuilder
+            .where('pixel.userId = :userId', { userId })
+            .andWhere('pixel.deletedAt IS NULL');
         if (search) {
             queryBuilder.andWhere('(pixel.name LIKE :search OR pixel.slug LIKE :search)', {
                 search: `%${search}%`,
@@ -88,7 +90,8 @@ let PixelsService = class PixelsService {
             return this.findOne(pixelId);
         }
         catch (error) {
-            if (error.message?.toLowerCase().includes('unique constraint') && error.message.includes('slug')) {
+            if (error.message?.toLowerCase().includes('unique constraint') &&
+                error.message.includes('slug')) {
                 throw new common_1.BadRequestException('That slug is already taken.');
             }
             throw error;
@@ -132,7 +135,7 @@ let PixelsService = class PixelsService {
             const teamUser = await this.teamUserRepository.findOne({
                 where: { teamId: pixel.teamId, userId: user.userId },
             });
-            return teamUser && (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_2.PERMISSIONS.WEBSITE_UPDATE);
+            return (teamUser && (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_2.PERMISSIONS.WEBSITE_UPDATE));
         }
         return false;
     }
@@ -151,7 +154,7 @@ let PixelsService = class PixelsService {
             const teamUser = await this.teamUserRepository.findOne({
                 where: { teamId: pixel.teamId, userId: user.userId },
             });
-            return teamUser && (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_2.PERMISSIONS.WEBSITE_DELETE);
+            return (teamUser && (0, permissions_util_1.hasPermission)(teamUser.role, permissions_util_2.PERMISSIONS.WEBSITE_DELETE));
         }
         return false;
     }

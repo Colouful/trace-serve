@@ -18,7 +18,7 @@ export declare class UsersService {
     private permissionsService;
     constructor(userRepository: Repository<User>, websiteRepository: Repository<Website>, teamRepository: Repository<Team>, teamUserRepository: Repository<TeamUser>, reportRepository: Repository<Report>, dataSource: DataSource, permissionsService: PermissionsService);
     findAll(page?: number, pageSize?: number, search?: string, orderBy?: string, sortDescending?: boolean): Promise<{
-        data: User[];
+        data: any[];
         count: number;
         page: number;
         pageSize: number;

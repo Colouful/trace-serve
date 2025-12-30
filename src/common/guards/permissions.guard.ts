@@ -1,4 +1,9 @@
-import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+} from '@nestjs/common';
 import { ROLES } from '../../constant/Roles';
 
 @Injectable()
@@ -20,4 +25,3 @@ export class PermissionsGuard implements CanActivate {
     return true;
   }
 }
-

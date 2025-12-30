@@ -24,17 +24,20 @@ export class WebsitesStatsService {
       .addSelect('MAX(event.createdAt)', 'maxTime')
       .addSelect('COUNT(*)', 'count')
       .where('event.websiteId = :websiteId', { websiteId })
-      .andWhere('event.createdAt BETWEEN :startDate AND :endDate', { startDate, endDate })
+      .andWhere('event.createdAt BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      })
       .andWhere('event.eventType != :eventType', { eventType: 2 })
       .groupBy('event.sessionId')
       .addGroupBy('event.visitId')
       .getRawMany();
 
     const pageviews = events.reduce((sum, e) => sum + Number(e.count), 0);
-    const visitors = new Set(events.map(e => e.sessionId)).size;
-    const visits = new Set(events.map(e => e.visitId)).size;
-    const bounces = events.filter(e => Number(e.count) === 1).length;
-    
+    const visitors = new Set(events.map((e) => e.sessionId)).size;
+    const visits = new Set(events.map((e) => e.visitId)).size;
+    const bounces = events.filter((e) => Number(e.count) === 1).length;
+
     // 计算总时长（秒）
     const totaltime = events.reduce((sum, e) => {
       const minTime = new Date(e.minTime);
@@ -57,10 +60,11 @@ export class WebsitesStatsService {
       .select('MIN(event.createdAt)', 'startDate')
       .addSelect('MAX(event.createdAt)', 'endDate')
       .where('event.websiteId = :websiteId', { websiteId })
-      .andWhere('event.createdAt >= :startDate', { startDate: new Date(DEFAULT_RESET_DATE) })
+      .andWhere('event.createdAt >= :startDate', {
+        startDate: new Date(DEFAULT_RESET_DATE),
+      })
       .getRawOne();
 
     return result || null;
   }
 }
-

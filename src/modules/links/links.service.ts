@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Link } from '../../entities/link.entity';
@@ -26,7 +31,9 @@ export class LinksService {
   ) {
     const queryBuilder = this.linkRepository.createQueryBuilder('link');
 
-    queryBuilder.where('link.userId = :userId', { userId }).andWhere('link.deletedAt IS NULL');
+    queryBuilder
+      .where('link.userId = :userId', { userId })
+      .andWhere('link.deletedAt IS NULL');
 
     if (search) {
       queryBuilder.andWhere(
@@ -105,7 +112,10 @@ export class LinksService {
       await this.linkRepository.update(linkId, data);
       return this.findOne(linkId);
     } catch (error: any) {
-      if (error.message?.toLowerCase().includes('unique constraint') && error.message.includes('slug')) {
+      if (
+        error.message?.toLowerCase().includes('unique constraint') &&
+        error.message.includes('slug')
+      ) {
         throw new BadRequestException('That slug is already taken.');
       }
       throw error;
@@ -159,7 +169,9 @@ export class LinksService {
       const teamUser = await this.teamUserRepository.findOne({
         where: { teamId: link.teamId, userId: user.userId },
       });
-      return teamUser && hasPermission(teamUser.role, PERMISSIONS.WEBSITE_UPDATE);
+      return (
+        teamUser && hasPermission(teamUser.role, PERMISSIONS.WEBSITE_UPDATE)
+      );
     }
 
     return false;
@@ -183,10 +195,11 @@ export class LinksService {
       const teamUser = await this.teamUserRepository.findOne({
         where: { teamId: link.teamId, userId: user.userId },
       });
-      return teamUser && hasPermission(teamUser.role, PERMISSIONS.WEBSITE_DELETE);
+      return (
+        teamUser && hasPermission(teamUser.role, PERMISSIONS.WEBSITE_DELETE)
+      );
     }
 
     return false;
   }
 }
-

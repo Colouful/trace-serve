@@ -7,4 +7,3 @@ import { ScriptsController } from './scripts.controller';
   controllers: [ScriptsController],
 })
 export class ScriptsModule {}
-

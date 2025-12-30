@@ -34,7 +34,13 @@ __decorate([
     __metadata("design:type", String)
 ], Website.prototype, "domain", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ name: 'share_id', type: 'varchar', length: 50, unique: true, nullable: true }),
+    (0, typeorm_1.Column)({
+        name: 'share_id',
+        type: 'varchar',
+        length: 50,
+        unique: true,
+        nullable: true,
+    }),
     __metadata("design:type", String)
 ], Website.prototype, "shareId", void 0);
 __decorate([

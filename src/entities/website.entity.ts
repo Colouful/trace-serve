@@ -34,7 +34,13 @@ export class Website {
   @Column({ type: 'varchar', length: 500, nullable: true })
   domain?: string;
 
-  @Column({ name: 'share_id', type: 'varchar', length: 50, unique: true, nullable: true })
+  @Column({
+    name: 'share_id',
+    type: 'varchar',
+    length: 50,
+    unique: true,
+    nullable: true,
+  })
   shareId?: string;
 
   @Column({ name: 'reset_at', type: 'timestamp', nullable: true })
@@ -85,4 +91,3 @@ export class Website {
   @OneToMany(() => SessionData, (sessionData) => sessionData.website)
   sessionData: SessionData[];
 }
-

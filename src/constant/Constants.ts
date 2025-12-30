@@ -4,4 +4,3 @@ export const URL_LENGTH = 500;
 export const PAGE_TITLE_LENGTH = 500;
 export const EVENT_NAME_LENGTH = 50;
 export const DEFAULT_PAGE_SIZE = 20;
-

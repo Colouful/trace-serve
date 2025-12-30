@@ -20,4 +20,3 @@ export class UpdateLinkDto {
   @MinLength(8)
   slug?: string;
 }
-

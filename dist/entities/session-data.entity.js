@@ -33,11 +33,22 @@ __decorate([
     __metadata("design:type", String)
 ], SessionData.prototype, "dataKey", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ name: 'string_value', type: 'varchar', length: 500, nullable: true }),
+    (0, typeorm_1.Column)({
+        name: 'string_value',
+        type: 'varchar',
+        length: 500,
+        nullable: true,
+    }),
     __metadata("design:type", String)
 ], SessionData.prototype, "stringValue", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ name: 'number_value', type: 'decimal', precision: 19, scale: 4, nullable: true }),
+    (0, typeorm_1.Column)({
+        name: 'number_value',
+        type: 'decimal',
+        precision: 19,
+        scale: 4,
+        nullable: true,
+    }),
     __metadata("design:type", Number)
 ], SessionData.prototype, "numberValue", void 0);
 __decorate([

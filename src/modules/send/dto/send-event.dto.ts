@@ -1,4 +1,12 @@
-import { IsEnum, IsObject, IsOptional, IsString, IsUUID, MaxLength, ValidateIf } from 'class-validator';
+import {
+  IsEnum,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export enum CollectionType {
@@ -35,9 +43,8 @@ export class SendEventDto {
     device?: string;
   };
 
-  @ValidateIf(o => !o.payload.website && !o.payload.link && !o.payload.pixel)
+  @ValidateIf((o) => !o.payload.website && !o.payload.link && !o.payload.pixel)
   @IsString()
   @IsOptional()
   error?: string;
 }
-

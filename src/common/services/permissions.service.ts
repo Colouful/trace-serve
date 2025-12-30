@@ -41,7 +41,11 @@ export class PermissionsService {
 
   // ========== Website Permissions ==========
 
-  async canViewWebsite(user: AuthUser, websiteId: string, shareToken?: { websiteId: string }): Promise<boolean> {
+  async canViewWebsite(
+    user: AuthUser,
+    websiteId: string,
+    shareToken?: { websiteId: string },
+  ): Promise<boolean> {
     if (user.isAdmin) {
       return true;
     }
@@ -139,7 +143,9 @@ export class PermissionsService {
       const teamUser = await this.teamUserRepository.findOne({
         where: { teamId: website.teamId, userId: user.id },
       });
-      return teamUser ? hasPermission(teamUser.role, PERMISSIONS.WEBSITE_UPDATE) : false;
+      return teamUser
+        ? hasPermission(teamUser.role, PERMISSIONS.WEBSITE_UPDATE)
+        : false;
     }
 
     return false;
@@ -166,13 +172,19 @@ export class PermissionsService {
       const teamUser = await this.teamUserRepository.findOne({
         where: { teamId: website.teamId, userId: user.id },
       });
-      return teamUser ? hasPermission(teamUser.role, PERMISSIONS.WEBSITE_DELETE) : false;
+      return teamUser
+        ? hasPermission(teamUser.role, PERMISSIONS.WEBSITE_DELETE)
+        : false;
     }
 
     return false;
   }
 
-  async canTransferWebsiteToUser(user: AuthUser, websiteId: string, targetUserId: string): Promise<boolean> {
+  async canTransferWebsiteToUser(
+    user: AuthUser,
+    websiteId: string,
+    targetUserId: string,
+  ): Promise<boolean> {
     const website = await this.websiteRepository.findOne({
       where: { id: websiteId, deletedAt: null },
     });
@@ -185,13 +197,19 @@ export class PermissionsService {
       const teamUser = await this.teamUserRepository.findOne({
         where: { teamId: website.teamId, userId: targetUserId },
       });
-      return teamUser ? hasPermission(teamUser.role, PERMISSIONS.WEBSITE_TRANSFER_TO_USER) : false;
+      return teamUser
+        ? hasPermission(teamUser.role, PERMISSIONS.WEBSITE_TRANSFER_TO_USER)
+        : false;
     }
 
     return false;
   }
 
-  async canTransferWebsiteToTeam(user: AuthUser, websiteId: string, targetTeamId: string): Promise<boolean> {
+  async canTransferWebsiteToTeam(
+    user: AuthUser,
+    websiteId: string,
+    targetTeamId: string,
+  ): Promise<boolean> {
     const website = await this.websiteRepository.findOne({
       where: { id: websiteId, deletedAt: null },
     });
@@ -204,7 +222,9 @@ export class PermissionsService {
       const teamUser = await this.teamUserRepository.findOne({
         where: { teamId: targetTeamId, userId: user.id },
       });
-      return teamUser ? hasPermission(teamUser.role, PERMISSIONS.WEBSITE_TRANSFER_TO_TEAM) : false;
+      return teamUser
+        ? hasPermission(teamUser.role, PERMISSIONS.WEBSITE_TRANSFER_TO_TEAM)
+        : false;
     }
 
     return false;
@@ -219,7 +239,9 @@ export class PermissionsService {
       where: { teamId, userId: user.id },
     });
 
-    return teamUser ? hasPermission(teamUser.role, PERMISSIONS.WEBSITE_CREATE) : false;
+    return teamUser
+      ? hasPermission(teamUser.role, PERMISSIONS.WEBSITE_CREATE)
+      : false;
   }
 
   // ========== User Permissions ==========
@@ -280,7 +302,9 @@ export class PermissionsService {
       where: { teamId, userId: user.id },
     });
 
-    return teamUser ? hasPermission(teamUser.role, PERMISSIONS.TEAM_UPDATE) : false;
+    return teamUser
+      ? hasPermission(teamUser.role, PERMISSIONS.TEAM_UPDATE)
+      : false;
   }
 
   async canDeleteTeam(user: AuthUser, teamId: string): Promise<boolean> {
@@ -292,10 +316,16 @@ export class PermissionsService {
       where: { teamId, userId: user.id },
     });
 
-    return teamUser ? hasPermission(teamUser.role, PERMISSIONS.TEAM_DELETE) : false;
+    return teamUser
+      ? hasPermission(teamUser.role, PERMISSIONS.TEAM_DELETE)
+      : false;
   }
 
-  async canDeleteTeamUser(user: AuthUser, teamId: string, removeUserId: string): Promise<boolean> {
+  async canDeleteTeamUser(
+    user: AuthUser,
+    teamId: string,
+    removeUserId: string,
+  ): Promise<boolean> {
     if (user.isAdmin) {
       return true;
     }
@@ -308,7 +338,9 @@ export class PermissionsService {
       where: { teamId, userId: user.id },
     });
 
-    return teamUser ? hasPermission(teamUser.role, PERMISSIONS.TEAM_UPDATE) : false;
+    return teamUser
+      ? hasPermission(teamUser.role, PERMISSIONS.TEAM_UPDATE)
+      : false;
   }
 
   async canViewAllTeams(user: AuthUser): Promise<boolean> {
@@ -365,7 +397,9 @@ export class PermissionsService {
       const teamUser = await this.teamUserRepository.findOne({
         where: { teamId: link.teamId, userId: user.id },
       });
-      return teamUser ? hasPermission(teamUser.role, PERMISSIONS.WEBSITE_UPDATE) : false;
+      return teamUser
+        ? hasPermission(teamUser.role, PERMISSIONS.WEBSITE_UPDATE)
+        : false;
     }
 
     return false;
@@ -392,7 +426,9 @@ export class PermissionsService {
       const teamUser = await this.teamUserRepository.findOne({
         where: { teamId: link.teamId, userId: user.id },
       });
-      return teamUser ? hasPermission(teamUser.role, PERMISSIONS.WEBSITE_DELETE) : false;
+      return teamUser
+        ? hasPermission(teamUser.role, PERMISSIONS.WEBSITE_DELETE)
+        : false;
     }
 
     return false;
@@ -448,7 +484,9 @@ export class PermissionsService {
       const teamUser = await this.teamUserRepository.findOne({
         where: { teamId: pixel.teamId, userId: user.id },
       });
-      return teamUser ? hasPermission(teamUser.role, PERMISSIONS.WEBSITE_UPDATE) : false;
+      return teamUser
+        ? hasPermission(teamUser.role, PERMISSIONS.WEBSITE_UPDATE)
+        : false;
     }
 
     return false;
@@ -475,7 +513,9 @@ export class PermissionsService {
       const teamUser = await this.teamUserRepository.findOne({
         where: { teamId: pixel.teamId, userId: user.id },
       });
-      return teamUser ? hasPermission(teamUser.role, PERMISSIONS.WEBSITE_DELETE) : false;
+      return teamUser
+        ? hasPermission(teamUser.role, PERMISSIONS.WEBSITE_DELETE)
+        : false;
     }
 
     return false;
@@ -525,4 +565,3 @@ export class PermissionsService {
     return this.canDeleteWebsite(user, segment.websiteId);
   }
 }
-

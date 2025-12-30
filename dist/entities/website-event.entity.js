@@ -53,7 +53,12 @@ __decorate([
     __metadata("design:type", String)
 ], WebsiteEvent.prototype, "utmMedium", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ name: 'utm_campaign', type: 'varchar', length: 255, nullable: true }),
+    (0, typeorm_1.Column)({
+        name: 'utm_campaign',
+        type: 'varchar',
+        length: 255,
+        nullable: true,
+    }),
     __metadata("design:type", String)
 ], WebsiteEvent.prototype, "utmCampaign", void 0);
 __decorate([
@@ -65,15 +70,30 @@ __decorate([
     __metadata("design:type", String)
 ], WebsiteEvent.prototype, "utmTerm", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ name: 'referrer_path', type: 'varchar', length: 500, nullable: true }),
+    (0, typeorm_1.Column)({
+        name: 'referrer_path',
+        type: 'varchar',
+        length: 500,
+        nullable: true,
+    }),
     __metadata("design:type", String)
 ], WebsiteEvent.prototype, "referrerPath", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ name: 'referrer_query', type: 'varchar', length: 500, nullable: true }),
+    (0, typeorm_1.Column)({
+        name: 'referrer_query',
+        type: 'varchar',
+        length: 500,
+        nullable: true,
+    }),
     __metadata("design:type", String)
 ], WebsiteEvent.prototype, "referrerQuery", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ name: 'referrer_domain', type: 'varchar', length: 500, nullable: true }),
+    (0, typeorm_1.Column)({
+        name: 'referrer_domain',
+        type: 'varchar',
+        length: 500,
+        nullable: true,
+    }),
     __metadata("design:type", String)
 ], WebsiteEvent.prototype, "referrerDomain", void 0);
 __decorate([

@@ -28,4 +28,3 @@ export class CreateWebsiteDto {
   @IsUUID()
   teamId?: string;
 }
-

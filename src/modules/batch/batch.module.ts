@@ -9,4 +9,3 @@ import { SendModule } from '../send/send.module';
   providers: [BatchService],
 })
 export class BatchModule {}
-

@@ -7,4 +7,3 @@ export const ROLES = {
   TEAM_MEMBER: 'team-member',
   TEAM_VIEW_ONLY: 'team-view-only',
 } as const;
-

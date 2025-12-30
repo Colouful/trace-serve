@@ -15,7 +15,6 @@ exports.TOKEN_AUTOMATIC_RENEWAL_IGNORE_LIST = [
 ];
 exports.JWT_IGNORE_LIST = [
     '/api/auth/login',
-    '/api/auth/verify',
     '/api/config',
     '/api/heartbeat',
     '/api/send',

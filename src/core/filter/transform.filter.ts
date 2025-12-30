@@ -15,9 +15,6 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const request = ctx.getRequest(); // 获取请求对象
     const status = exception.getStatus(); // 获取异常状态码
 
-    console.log(`[${timestamp}] '===status===' ${status}`);
-    console.log(`[${timestamp}] '===response===' ${response}`);
-
     const exceptionResponse: any = exception.getResponse();
     let validMessage: string = '';
 
@@ -50,8 +47,6 @@ export class HttpExceptionFilter implements ExceptionFilter {
       timestamp,
       path: request.url,
     };
-
-    console.log(errorResponse);
 
     // 修改响应状态码为200， 但响应体包含错误信息
     response

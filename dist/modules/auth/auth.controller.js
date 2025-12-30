@@ -18,6 +18,7 @@ const swagger_1 = require("@nestjs/swagger");
 const auth_service_1 = require("./auth.service");
 const login_dto_1 = require("./dto/login.dto");
 const jwt_guard_1 = require("../../core/guard/jwt.guard");
+const public_decorator_1 = require("../../common/public.decorator");
 let AuthController = class AuthController {
     constructor(authService) {
         this.authService = authService;
@@ -38,10 +39,14 @@ let AuthController = class AuthController {
     async sso(req) {
         return this.authService.verify(req.user.userId);
     }
+    async passwordlessLogin(ticket) {
+        return this.authService.passwordlessLoginByTicket(ticket);
+    }
 };
 exports.AuthController = AuthController;
 __decorate([
     (0, swagger_1.ApiOperation)({ summary: '用户登录' }),
+    (0, public_decorator_1.Public)(),
     (0, common_1.Post)('login'),
     __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),
@@ -77,6 +82,16 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "sso", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({ summary: '免密登录（CAS ticket）' }),
+    (0, public_decorator_1.Public)(),
+    (0, common_1.Get)('ticket-login'),
+    (0, swagger_1.ApiQuery)({ name: 'ticket', required: true, description: 'CAS返回的ticket' }),
+    __param(0, (0, common_1.Query)('ticket')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", Promise)
+], AuthController.prototype, "passwordlessLogin", null);
 exports.AuthController = AuthController = __decorate([
     (0, swagger_1.ApiTags)('认证'),
     (0, common_1.Controller)('auth'),

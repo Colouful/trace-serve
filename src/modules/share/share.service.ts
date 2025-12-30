@@ -75,4 +75,3 @@ export class ShareService {
     return null;
   }
 }
-

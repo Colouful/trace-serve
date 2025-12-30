@@ -154,7 +154,8 @@ let WebsitesService = class WebsitesService {
             return this.findOne(websiteId);
         }
         catch (error) {
-            if (error.message?.toLowerCase().includes('unique constraint') && error.message.includes('share_id')) {
+            if (error.message?.toLowerCase().includes('unique constraint') &&
+                error.message.includes('share_id')) {
                 throw new common_1.BadRequestException('That share ID is already taken.');
             }
             throw error;

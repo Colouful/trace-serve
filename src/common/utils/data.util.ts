@@ -88,7 +88,12 @@ export function flattenJSON(
       const type = typeof eventData[key];
 
       // nested object
-      if (value && type === 'object' && !Array.isArray(value) && !isValidDateValue(value)) {
+      if (
+        value &&
+        type === 'object' &&
+        !Array.isArray(value) &&
+        !isValidDateValue(value)
+      ) {
         flattenJSON(value, acc.keyValues, getKeyName(key, parentKey));
       } else {
         createKey(getKeyName(key, parentKey), value, acc);
@@ -99,4 +104,3 @@ export function flattenJSON(
     { keyValues, parentKey },
   ).keyValues;
 }
-

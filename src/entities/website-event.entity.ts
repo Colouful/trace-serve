@@ -45,7 +45,12 @@ export class WebsiteEvent {
   @Column({ name: 'utm_medium', type: 'varchar', length: 255, nullable: true })
   utmMedium?: string;
 
-  @Column({ name: 'utm_campaign', type: 'varchar', length: 255, nullable: true })
+  @Column({
+    name: 'utm_campaign',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
   utmCampaign?: string;
 
   @Column({ name: 'utm_content', type: 'varchar', length: 255, nullable: true })
@@ -54,13 +59,28 @@ export class WebsiteEvent {
   @Column({ name: 'utm_term', type: 'varchar', length: 255, nullable: true })
   utmTerm?: string;
 
-  @Column({ name: 'referrer_path', type: 'varchar', length: 500, nullable: true })
+  @Column({
+    name: 'referrer_path',
+    type: 'varchar',
+    length: 500,
+    nullable: true,
+  })
   referrerPath?: string;
 
-  @Column({ name: 'referrer_query', type: 'varchar', length: 500, nullable: true })
+  @Column({
+    name: 'referrer_query',
+    type: 'varchar',
+    length: 500,
+    nullable: true,
+  })
   referrerQuery?: string;
 
-  @Column({ name: 'referrer_domain', type: 'varchar', length: 500, nullable: true })
+  @Column({
+    name: 'referrer_domain',
+    type: 'varchar',
+    length: 500,
+    nullable: true,
+  })
   referrerDomain?: string;
 
   @Column({ name: 'page_title', type: 'varchar', length: 500, nullable: true })
@@ -103,4 +123,3 @@ export class WebsiteEvent {
   @OneToMany(() => EventData, (eventData) => eventData.websiteEvent)
   eventData: EventData[];
 }
-

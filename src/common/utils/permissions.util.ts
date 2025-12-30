@@ -45,7 +45,10 @@ export const ROLE_PERMISSIONS = {
   [ROLES.TEAM_VIEW_ONLY]: [],
 } as const;
 
-export function hasPermission(role: string, permission: string | string[]): boolean {
+export function hasPermission(
+  role: string,
+  permission: string | string[],
+): boolean {
   const permissions = ROLE_PERMISSIONS[role] || [];
   const permissionArray = Array.isArray(permission) ? permission : [permission];
 
@@ -53,6 +56,5 @@ export function hasPermission(role: string, permission: string | string[]): bool
     return true;
   }
 
-  return permissionArray.some(p => permissions.includes(p));
+  return permissionArray.some((p) => permissions.includes(p));
 }
-

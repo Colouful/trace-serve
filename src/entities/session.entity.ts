@@ -68,4 +68,3 @@ export class Session {
   @OneToMany(() => Revenue, (revenue) => revenue.session)
   revenue: Revenue[];
 }
-

@@ -25,17 +25,13 @@ let JwtStrategy = JwtStrategy_1 = class JwtStrategy extends (0, passport_1.Passp
         });
         this.configService = configService;
         this.logger = new common_1.Logger(JwtStrategy_1.name);
-        this.logger.debug(`JWT Strategy initialized with secret: ${secret.substring(0, 10)}...`);
     }
     async validate(payload) {
-        this.logger.debug(`Validating JWT payload: ${JSON.stringify(payload)}`);
         if (!payload.userId) {
             this.logger.warn('JWT payload missing userId');
-            this.logger.warn(`JWT payload content: ${JSON.stringify(payload)}`);
             throw new common_1.UnauthorizedException('Invalid token payload');
         }
         const role = payload.role || 'user';
-        this.logger.debug(`JWT validation successful for user: ${payload.userId}, role: ${role}`);
         return {
             userId: payload.userId,
             role: role,

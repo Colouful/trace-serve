@@ -12,7 +12,12 @@ import {
   Inject,
   forwardRef,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { TeamsService } from './teams.service';
@@ -64,49 +69,17 @@ export class TeamsController {
     );
   }
 
-  @ApiOperation({ summary: '获取单个团队信息' })
-  @Get(':teamId')
-  async findOne(@Param('teamId') teamId: string, @CurrentUser() user?: any) {
-    if (!(await this.teamsService.canViewTeam(user, teamId))) {
-      throw new ForbiddenException();
-    }
-
-    return this.teamsService.findOne(teamId, true);
-  }
-
   @ApiOperation({ summary: '创建团队' })
   @Post()
-  async create(@Body() createTeamDto: CreateTeamDto, @CurrentUser() user?: any) {
+  async create(
+    @Body() createTeamDto: CreateTeamDto,
+    @CurrentUser() user?: any,
+  ) {
     if (!(await this.teamsService.canCreateTeam(user))) {
       throw new ForbiddenException();
     }
 
     return this.teamsService.create(createTeamDto, user.userId);
-  }
-
-  @ApiOperation({ summary: '更新团队信息' })
-  @Post(':teamId')
-  async update(
-    @Param('teamId') teamId: string,
-    @Body() updateTeamDto: UpdateTeamDto,
-    @CurrentUser() user?: any,
-  ) {
-    if (!(await this.teamsService.canUpdateTeam(user, teamId))) {
-      throw new ForbiddenException('You must be the owner/manager of this team.');
-    }
-
-    return this.teamsService.update(teamId, updateTeamDto);
-  }
-
-  @ApiOperation({ summary: '删除团队' })
-  @Delete(':teamId')
-  async delete(@Param('teamId') teamId: string, @CurrentUser() user?: any) {
-    if (!(await this.teamsService.canDeleteTeam(user, teamId))) {
-      throw new ForbiddenException('You must be the owner/manager of this team.');
-    }
-
-    await this.teamsService.delete(teamId);
-    return { message: 'Team deleted successfully' };
   }
 
   @ApiOperation({ summary: '加入团队' })
@@ -147,10 +120,16 @@ export class TeamsController {
     @CurrentUser() user?: any,
   ) {
     if (!(await this.teamsService.canUpdateTeam(user, teamId))) {
-      throw new ForbiddenException('You must be the owner/manager of this team.');
+      throw new ForbiddenException(
+        'You must be the owner/manager of this team.',
+      );
     }
 
-    return this.teamsService.createTeamUser(teamId, createTeamUserDto.userId, createTeamUserDto.role);
+    return this.teamsService.createTeamUser(
+      teamId,
+      createTeamUserDto.userId,
+      createTeamUserDto.role,
+    );
   }
 
   @ApiOperation({ summary: '获取团队成员信息' })
@@ -161,7 +140,9 @@ export class TeamsController {
     @CurrentUser() user?: any,
   ) {
     if (!(await this.teamsService.canUpdateTeam(user, teamId))) {
-      throw new ForbiddenException('You must be the owner/manager of this team.');
+      throw new ForbiddenException(
+        'You must be the owner/manager of this team.',
+      );
     }
 
     const teamUser = await this.teamsService.getTeamUser(teamId, userId);
@@ -181,7 +162,9 @@ export class TeamsController {
     @CurrentUser() user?: any,
   ) {
     if (!(await this.teamsService.canUpdateTeam(user, teamId))) {
-      throw new ForbiddenException('You must be the owner/manager of this team.');
+      throw new ForbiddenException(
+        'You must be the owner/manager of this team.',
+      );
     }
 
     const teamUser = await this.teamsService.getTeamUser(teamId, userId);
@@ -189,7 +172,10 @@ export class TeamsController {
       throw new ForbiddenException('The User does not exists on this team.');
     }
 
-    return this.teamsService.updateTeamUser(teamUser.id, updateTeamUserDto.role);
+    return this.teamsService.updateTeamUser(
+      teamUser.id,
+      updateTeamUserDto.role,
+    );
   }
 
   @ApiOperation({ summary: '删除团队成员' })
@@ -200,7 +186,9 @@ export class TeamsController {
     @CurrentUser() user?: any,
   ) {
     if (!(await this.teamsService.canDeleteTeamUser(user, teamId, userId))) {
-      throw new ForbiddenException('You must be the owner/manager of this team.');
+      throw new ForbiddenException(
+        'You must be the owner/manager of this team.',
+      );
     }
 
     await this.teamsService.removeTeamUser(teamId, userId);
@@ -259,7 +247,8 @@ export class TeamsController {
       );
     }
 
-    const skip = ((page ? Number(page) : 1) - 1) * (pageSize ? Number(pageSize) : 20);
+    const skip =
+      ((page ? Number(page) : 1) - 1) * (pageSize ? Number(pageSize) : 20);
     queryBuilder.skip(skip).take(pageSize ? Number(pageSize) : 20);
     queryBuilder.orderBy('link.name', 'ASC');
 
@@ -296,12 +285,16 @@ export class TeamsController {
       .andWhere('pixel.deletedAt IS NULL');
 
     if (search) {
-      queryBuilder.andWhere('(pixel.name LIKE :search OR pixel.slug LIKE :search)', {
-        search: `%${search}%`,
-      });
+      queryBuilder.andWhere(
+        '(pixel.name LIKE :search OR pixel.slug LIKE :search)',
+        {
+          search: `%${search}%`,
+        },
+      );
     }
 
-    const skip = ((page ? Number(page) : 1) - 1) * (pageSize ? Number(pageSize) : 20);
+    const skip =
+      ((page ? Number(page) : 1) - 1) * (pageSize ? Number(pageSize) : 20);
     queryBuilder.skip(skip).take(pageSize ? Number(pageSize) : 20);
     queryBuilder.orderBy('pixel.name', 'ASC');
 
@@ -315,5 +308,14 @@ export class TeamsController {
       search,
     };
   }
-}
 
+  @ApiOperation({ summary: '获取单个团队信息' })
+  @Get(':teamId')
+  async findOne(@Param('teamId') teamId: string, @CurrentUser() user?: any) {
+    if (!(await this.teamsService.canViewTeam(user, teamId))) {
+      throw new ForbiddenException('You must be a member of this team.');
+    }
+
+    return this.teamsService.findOne(teamId, true);
+  }
+}

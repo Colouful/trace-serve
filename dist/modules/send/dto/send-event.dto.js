@@ -31,7 +31,7 @@ __decorate([
     __metadata("design:type", Object)
 ], SendEventDto.prototype, "payload", void 0);
 __decorate([
-    (0, class_validator_1.ValidateIf)(o => !o.payload.website && !o.payload.link && !o.payload.pixel),
+    (0, class_validator_1.ValidateIf)((o) => !o.payload.website && !o.payload.link && !o.payload.pixel),
     (0, class_validator_1.IsString)(),
     (0, class_validator_1.IsOptional)(),
     __metadata("design:type", String)

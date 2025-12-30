@@ -11,6 +11,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var TeamsService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TeamsService = void 0;
 const common_1 = require("@nestjs/common");
@@ -23,13 +24,14 @@ const Roles_1 = require("../../constant/Roles");
 const uuid_util_1 = require("../../common/utils/uuid.util");
 const generate_util_1 = require("../../common/utils/generate.util");
 const permissions_service_1 = require("../../common/services/permissions.service");
-let TeamsService = class TeamsService {
+let TeamsService = TeamsService_1 = class TeamsService {
     constructor(teamRepository, teamUserRepository, websiteRepository, dataSource, permissionsService) {
         this.teamRepository = teamRepository;
         this.teamUserRepository = teamUserRepository;
         this.websiteRepository = websiteRepository;
         this.dataSource = dataSource;
         this.permissionsService = permissionsService;
+        this.logger = new common_1.Logger(TeamsService_1.name);
     }
     async findAll(userId, page = 1, pageSize = 20, search, orderBy, sortDescending = false) {
         const queryBuilder = this.teamRepository.createQueryBuilder('team');
@@ -38,7 +40,9 @@ let TeamsService = class TeamsService {
             .where('member.userId = :userId', { userId })
             .andWhere('team.deletedAt IS NULL');
         if (search) {
-            queryBuilder.andWhere('team.name LIKE :search', { search: `%${search}%` });
+            queryBuilder.andWhere('team.name LIKE :search', {
+                search: `%${search}%`,
+            });
         }
         const skip = (page - 1) * pageSize;
         queryBuilder.skip(skip).take(pageSize);
@@ -83,9 +87,31 @@ let TeamsService = class TeamsService {
         return team;
     }
     async findByAccessCode(accessCode) {
-        return this.teamRepository.findOne({
-            where: { accessCode, deletedAt: null },
-        });
+        const trimmedAccessCode = accessCode?.trim() || '';
+        const rawTeam = await this.teamRepository.query('SELECT team_id, name, access_code, deleted_at FROM team WHERE access_code = ? AND deleted_at IS NULL', [trimmedAccessCode]);
+        if (!rawTeam || rawTeam.length === 0) {
+            const rawTeamTrimmed = await this.teamRepository.query('SELECT team_id, name, access_code, deleted_at FROM team WHERE TRIM(access_code) = ? AND deleted_at IS NULL', [trimmedAccessCode]);
+            if (rawTeamTrimmed && rawTeamTrimmed.length > 0) {
+                return await this.teamRepository.findOne({
+                    where: { id: rawTeamTrimmed[0].team_id },
+                });
+            }
+        }
+        if (!rawTeam || rawTeam.length === 0) {
+            const rawTeamCaseInsensitive = await this.teamRepository.query('SELECT team_id, name, access_code, deleted_at FROM team WHERE UPPER(TRIM(access_code)) = UPPER(?) AND deleted_at IS NULL', [trimmedAccessCode]);
+            if (rawTeamCaseInsensitive && rawTeamCaseInsensitive.length > 0) {
+                return await this.teamRepository.findOne({
+                    where: { id: rawTeamCaseInsensitive[0].team_id },
+                });
+            }
+        }
+        if (rawTeam && rawTeam.length > 0) {
+            const raw = rawTeam[0];
+            return await this.teamRepository.findOne({
+                where: { id: raw.team_id },
+            });
+        }
+        return null;
     }
     async create(createTeamDto, userId) {
         const queryRunner = this.dataSource.createQueryRunner();
@@ -169,7 +195,7 @@ let TeamsService = class TeamsService {
             userId,
             role: Roles_1.ROLES.TEAM_MEMBER,
         });
-        return this.teamUserRepository.save(teamUser);
+        return await this.teamUserRepository.save(teamUser);
     }
     async getTeamUser(teamId, userId) {
         return this.teamUserRepository.findOne({
@@ -202,7 +228,9 @@ let TeamsService = class TeamsService {
             .leftJoinAndSelect('teamUser.user', 'user')
             .andWhere('user.deletedAt IS NULL');
         if (search) {
-            queryBuilder.andWhere('user.username LIKE :search', { search: `%${search}%` });
+            queryBuilder.andWhere('user.username LIKE :search', {
+                search: `%${search}%`,
+            });
         }
         queryBuilder.orderBy('teamUser.createdAt', 'ASC');
         const skip = (page - 1) * pageSize;
@@ -280,8 +308,15 @@ let TeamsService = class TeamsService {
             .loadRelationCountAndMap('team.websiteCount', 'team.websites', 'websites', (qb) => qb.where('websites.deletedAt IS NULL'))
             .loadRelationCountAndMap('team.memberCount', 'team.members', 'members', (qb) => qb.where('user.deletedAt IS NULL'));
         const [data, count] = await queryBuilder.getManyAndCount();
+        const dataWithCount = data.map((team) => ({
+            ...team,
+            _count: {
+                websites: team.websiteCount ?? 0,
+                members: team.memberCount ?? 0,
+            },
+        }));
         return {
-            data,
+            data: dataWithCount,
             count,
             page,
             pageSize,
@@ -291,7 +326,7 @@ let TeamsService = class TeamsService {
     }
 };
 exports.TeamsService = TeamsService;
-exports.TeamsService = TeamsService = __decorate([
+exports.TeamsService = TeamsService = TeamsService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, typeorm_1.InjectRepository)(team_entity_1.Team)),
     __param(1, (0, typeorm_1.InjectRepository)(team_user_entity_1.TeamUser)),

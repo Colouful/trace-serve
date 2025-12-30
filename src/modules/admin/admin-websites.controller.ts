@@ -1,5 +1,16 @@
-import { Controller, Get, Query, UseGuards, ForbiddenException } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  Controller,
+  Get,
+  Query,
+  UseGuards,
+  ForbiddenException,
+} from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { WebsitesService } from '../websites/websites.service';
 import { TeamsService } from '../teams/teams.service';
 import { JwtAuthGuard } from '../../core/guard/jwt.guard';
@@ -40,4 +51,3 @@ export class AdminWebsitesController {
     );
   }
 }
-

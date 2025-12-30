@@ -24,4 +24,3 @@ import { Pixel } from '../../entities/pixel.entity';
   providers: [ShareService],
 })
 export class ShareModule {}
-

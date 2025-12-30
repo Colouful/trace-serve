@@ -1,4 +1,8 @@
-import { Injectable, BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
@@ -15,11 +19,26 @@ import { SessionData } from '../../entities/session-data.entity';
 import { Revenue } from '../../entities/revenue.entity';
 import { uuid } from '../../common/utils/uuid.util';
 import { hash, secret } from '../../common/utils/crypto.util';
-import { URL_LENGTH, PAGE_TITLE_LENGTH, EVENT_NAME_LENGTH } from '../../constant/Constants';
+import {
+  URL_LENGTH,
+  PAGE_TITLE_LENGTH,
+  EVENT_NAME_LENGTH,
+} from '../../constant/Constants';
 import { COLLECTION_TYPE, EVENT_TYPE } from '../../constant/EventTypes';
-import { flattenJSON, DATA_TYPE, getStringValue } from '../../common/utils/data.util';
-import { safeDecodeURI, safeDecodeURIComponent } from '../../common/utils/url.util';
-import { detectBrowser, detectOS, detectDevice } from '../../common/utils/detect.util';
+import {
+  flattenJSON,
+  DATA_TYPE,
+  getStringValue,
+} from '../../common/utils/data.util';
+import {
+  safeDecodeURI,
+  safeDecodeURIComponent,
+} from '../../common/utils/url.util';
+import {
+  detectBrowser,
+  detectOS,
+  detectDevice,
+} from '../../common/utils/detect.util';
 import { SendEventDto } from './dto/send-event.dto';
 
 @Injectable()
@@ -68,7 +87,9 @@ export class SendService {
     const sourceId = websiteId || pixelId || linkId;
 
     if (!sourceId) {
-      throw new BadRequestException('Exactly one of website, link, or pixel must be provided');
+      throw new BadRequestException(
+        'Exactly one of website, link, or pixel must be provided',
+      );
     }
 
     // Validate source exists
@@ -108,7 +129,10 @@ export class SendService {
     // Get client info
     // Express request.headers is an object, not a Headers API
     const userAgent = payload.userAgent || request.headers['user-agent'] || '';
-    const ip = payload.ip || (request.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || '';
+    const ip =
+      payload.ip ||
+      (request.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      '';
     // 如果 payload 中没有提供 browser/os/device，则从 userAgent 解析
     const browser = payload.browser || detectBrowser(userAgent);
     const os = payload.os || detectOS(userAgent);
@@ -117,7 +141,9 @@ export class SendService {
     const region = null;
     const city = null;
 
-    const sessionId = id ? uuid(sourceId, id) : uuid(sourceId, ip, userAgent, sessionSalt);
+    const sessionId = id
+      ? uuid(sourceId, id)
+      : uuid(sourceId, ip, userAgent, sessionSalt);
 
     // Create session if needed
     const existingSession = await this.sessionRepository.findOne({
@@ -156,7 +182,10 @@ export class SendService {
       const base = hostname ? `https://${hostname}` : 'https://localhost';
       const currentUrl = new URL(url || '/', base);
 
-      let urlPath = currentUrl.pathname === '/undefined' ? '' : currentUrl.pathname + currentUrl.hash;
+      let urlPath =
+        currentUrl.pathname === '/undefined'
+          ? ''
+          : currentUrl.pathname + currentUrl.hash;
       const urlQuery = currentUrl.search.substring(1);
       const urlDomain = currentUrl.hostname.replace(/^www./, '');
 
@@ -215,7 +244,10 @@ export class SendService {
         referrerPath: safeDecodeURI(referrerPath)?.substring(0, URL_LENGTH),
         referrerQuery: referrerQuery?.substring(0, URL_LENGTH),
         referrerDomain: referrerDomain?.substring(0, URL_LENGTH),
-        pageTitle: safeDecodeURIComponent(title)?.substring(0, PAGE_TITLE_LENGTH),
+        pageTitle: safeDecodeURIComponent(title)?.substring(
+          0,
+          PAGE_TITLE_LENGTH,
+        ),
         gclid,
         fbclid,
         msclkid,
@@ -233,14 +265,18 @@ export class SendService {
       // Save event data if provided
       if (data) {
         const jsonKeys = flattenJSON(data);
-        const eventDataRecords = jsonKeys.map(keyValue => ({
+        const eventDataRecords = jsonKeys.map((keyValue) => ({
           id: uuid(),
           websiteId: sourceId,
           websiteEventId,
           dataKey: keyValue.key,
           stringValue: getStringValue(keyValue.value, keyValue.dataType),
-          numberValue: keyValue.dataType === DATA_TYPE.number ? keyValue.value : null,
-          dateValue: keyValue.dataType === DATA_TYPE.date ? new Date(keyValue.value) : null,
+          numberValue:
+            keyValue.dataType === DATA_TYPE.number ? keyValue.value : null,
+          dateValue:
+            keyValue.dataType === DATA_TYPE.date
+              ? new Date(keyValue.value)
+              : null,
           dataType: keyValue.dataType,
           createdAt,
         }));
@@ -267,14 +303,18 @@ export class SendService {
     } else if (type === COLLECTION_TYPE.IDENTIFY) {
       if (data) {
         const jsonKeys = flattenJSON(data);
-        const sessionDataRecords = jsonKeys.map(keyValue => ({
+        const sessionDataRecords = jsonKeys.map((keyValue) => ({
           id: uuid(),
           websiteId: sourceId,
           sessionId,
           dataKey: keyValue.key,
           stringValue: getStringValue(keyValue.value, keyValue.dataType),
-          numberValue: keyValue.dataType === DATA_TYPE.number ? keyValue.value : null,
-          dateValue: keyValue.dataType === DATA_TYPE.date ? new Date(keyValue.value) : null,
+          numberValue:
+            keyValue.dataType === DATA_TYPE.number ? keyValue.value : null,
+          dateValue:
+            keyValue.dataType === DATA_TYPE.date
+              ? new Date(keyValue.value)
+              : null,
           dataType: keyValue.dataType,
           distinctId: id || null,
           createdAt,
@@ -313,4 +353,3 @@ export class SendService {
     };
   }
 }
-

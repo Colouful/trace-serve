@@ -1,4 +1,10 @@
-import { IsString, IsArray, IsOptional, IsUUID, IsObject } from 'class-validator';
+import {
+  IsString,
+  IsArray,
+  IsOptional,
+  IsUUID,
+  IsObject,
+} from 'class-validator';
 
 export class BreakdownParametersDto {
   @IsOptional()
@@ -27,4 +33,3 @@ export class BreakdownRequestDto {
   @IsObject()
   filters?: Record<string, any>;
 }
-

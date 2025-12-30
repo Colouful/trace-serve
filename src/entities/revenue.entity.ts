@@ -48,4 +48,3 @@ export class Revenue {
   @JoinColumn({ name: 'session_id' })
   session: Session;
 }
-

@@ -41,7 +41,9 @@ export class ReportsService {
     }
 
     if (search) {
-      queryBuilder.andWhere('report.name LIKE :search', { search: `%${search}%` });
+      queryBuilder.andWhere('report.name LIKE :search', {
+        search: `%${search}%`,
+      });
     }
 
     const skip = (page - 1) * pageSize;
@@ -126,17 +128,30 @@ export class ReportsService {
     };
 
     // SESSION_COLUMNS
-    const SESSION_COLUMNS = ['browser', 'os', 'device', 'screen', 'language', 'country', 'city', 'region'];
+    const SESSION_COLUMNS = [
+      'browser',
+      'os',
+      'device',
+      'screen',
+      'language',
+      'country',
+      'city',
+      'region',
+    ];
 
     // 判断是否需要 join session
-    const needJoinSession = fields.some((name: string) => SESSION_COLUMNS.includes(name));
+    const needJoinSession = fields.some((name: string) =>
+      SESSION_COLUMNS.includes(name),
+    );
 
     // 构建字段选择
     const parseFields = (fields: string[]) => {
-      return fields.map((name) => {
-        const column = FILTER_COLUMNS[name] || `website_event.${name}`;
-        return `${column} as "${name}"`;
-      }).join(', ');
+      return fields
+        .map((name) => {
+          const column = FILTER_COLUMNS[name] || `website_event.${name}`;
+          return `${column} as "${name}"`;
+        })
+        .join(', ');
     };
 
     const parseFieldsByName = (fields: string[]) => {
@@ -234,12 +249,12 @@ export class ReportsService {
         bounces: Number(r.bounces) || 0,
         totaltime: Number(r.totaltime) || 0,
       };
-      
+
       // 添加字段值
       fields.forEach((field) => {
         result[field] = r[field] || null;
       });
-      
+
       return result;
     });
   }
@@ -285,7 +300,8 @@ export class ReportsService {
     }
 
     // 是否需要 join session
-    const needJoinSession = filters.country || filters.browser || filters.os || filters.device;
+    const needJoinSession =
+      filters.country || filters.browser || filters.os || filters.device;
     const joinSessionClause = needJoinSession
       ? 'LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
       : '';
@@ -297,7 +313,9 @@ export class ReportsService {
 
     for (let i = 1; i <= steps; i++) {
       selectFields.push(`s.e${i}`);
-      maxFields.push(`MAX(CASE WHEN event_number = ${i} THEN event ELSE NULL END) AS e${i}`);
+      maxFields.push(
+        `MAX(CASE WHEN event_number = ${i} THEN event ELSE NULL END) AS e${i}`,
+      );
       groupByFields.push(`s.e${i}`);
     }
 
@@ -326,7 +344,7 @@ export class ReportsService {
     // 使用自连接和 COUNT 来模拟 ROW_NUMBER() 窗口函数
     // 确保 joinSessionClause 前后有正确的空格
     const joinClause = joinSessionClause ? ` ${joinSessionClause}` : '';
-    
+
     // 构建事件编号子查询（使用自连接模拟 ROW_NUMBER）
     const eventNumberSubquery = `
       SELECT 
@@ -344,7 +362,7 @@ export class ReportsService {
         ${filterConditions}
       GROUP BY e1.visit_id, e1.created_at, e1.referrer_path, e1.event_name, e1.url_path
     `;
-    
+
     // 构建序列聚合查询
     const query = `
       SELECT ${selectFields.join(', ')},
@@ -420,7 +438,9 @@ export class ReportsService {
     }
 
     // 构建过滤条件和参数数组的函数
-    const buildFilterConditions = (tableAlias: string): { conditions: string; params: any[] } => {
+    const buildFilterConditions = (
+      tableAlias: string,
+    ): { conditions: string; params: any[] } => {
       let conditions = '';
       const params: any[] = [];
 
@@ -457,7 +477,8 @@ export class ReportsService {
     };
 
     // 是否需要 join session
-    const needJoinSession = filters.country || filters.browser || filters.os || filters.device;
+    const needJoinSession =
+      filters.country || filters.browser || filters.os || filters.device;
     const joinSessionClause = needJoinSession
       ? 'LEFT JOIN session ON session.session_id = event.session_id AND session.website_id = event.website_id'
       : '';
@@ -473,7 +494,8 @@ export class ReportsService {
       const step = steps[i];
       const levelNumber = i + 1;
       const column = step.type === 'path' ? 'url_path' : 'event_name';
-      const eventType = step.type === 'path' ? EVENT_TYPE.PAGE_VIEW : EVENT_TYPE.CUSTOM_EVENT;
+      const eventType =
+        step.type === 'path' ? EVENT_TYPE.PAGE_VIEW : EVENT_TYPE.CUSTOM_EVENT;
 
       let operator = '=';
       let stepValue = step.value;
@@ -486,7 +508,8 @@ export class ReportsService {
 
       if (levelNumber === 1) {
         // 第一步：查询所有匹配第一步的 session
-        const { conditions: filterConditions, params: filterParams } = buildFilterConditions('event');
+        const { conditions: filterConditions, params: filterParams } =
+          buildFilterConditions('event');
         const query = `
           SELECT COUNT(DISTINCT event.session_id) as count
           FROM website_event event
@@ -510,19 +533,27 @@ export class ReportsService {
         // 后续步骤：查询在前一步的 session 中，在时间窗口内完成当前步骤的 session
         // 这里简化实现：查询在前一步时间窗口内完成当前步骤的 session
         const previousStep = steps[i - 1];
-        const previousColumn = previousStep.type === 'path' ? 'url_path' : 'event_name';
-        const previousEventType = previousStep.type === 'path' ? EVENT_TYPE.PAGE_VIEW : EVENT_TYPE.CUSTOM_EVENT;
+        const previousColumn =
+          previousStep.type === 'path' ? 'url_path' : 'event_name';
+        const previousEventType =
+          previousStep.type === 'path'
+            ? EVENT_TYPE.PAGE_VIEW
+            : EVENT_TYPE.CUSTOM_EVENT;
 
         let previousOperator = '=';
         let previousValue = previousStep.value;
-        if (previousStep.value.startsWith('*') || previousStep.value.endsWith('*')) {
+        if (
+          previousStep.value.startsWith('*') ||
+          previousStep.value.endsWith('*')
+        ) {
           previousOperator = 'LIKE';
           previousValue = previousStep.value.replace(/^\*|\*$/g, '%');
         }
 
         // 对于后续步骤，需要查询在前一步的 session 中，在时间窗口内完成当前步骤的 session
         // 使用子查询来查找前一步的 session，然后 JOIN 当前步骤的事件
-        const { conditions: filterConditionsE1, params: filterParamsE1 } = buildFilterConditions('e1');
+        const { conditions: filterConditionsE1, params: filterParamsE1 } =
+          buildFilterConditions('e1');
         const query = `
           SELECT COUNT(DISTINCT e2.session_id) as count
           FROM (
@@ -568,7 +599,10 @@ export class ReportsService {
     // 执行所有步骤的查询
     const results: any[] = [];
     for (let i = 0; i < stepQueries.length; i++) {
-      const queryResult = await this.dataSource.query(stepQueries[i], stepParams[i]);
+      const queryResult = await this.dataSource.query(
+        stepQueries[i],
+        stepParams[i],
+      );
       results.push({
         level: i + 1,
         count: Number(queryResult?.[0]?.count) || 0,
@@ -601,7 +635,8 @@ export class ReportsService {
     filters: Record<string, any> = {},
   ) {
     const { startDate, endDate, type, value } = parameters;
-    const eventType = type === 'path' ? EVENT_TYPE.PAGE_VIEW : EVENT_TYPE.CUSTOM_EVENT;
+    const eventType =
+      type === 'path' ? EVENT_TYPE.PAGE_VIEW : EVENT_TYPE.CUSTOM_EVENT;
     const column = type === 'path' ? 'url_path' : 'event_name';
 
     // 构建基础查询条件
@@ -645,7 +680,8 @@ export class ReportsService {
     }
 
     // 是否需要 join session（如果有 session 相关的过滤条件）
-    const needJoinSession = filters.country || filters.browser || filters.os || filters.device;
+    const needJoinSession =
+      filters.country || filters.browser || filters.os || filters.device;
     const joinSessionClause = needJoinSession
       ? 'LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
       : '';
@@ -728,7 +764,13 @@ export class ReportsService {
     filters: Record<string, any> = {},
   ) {
     const { startDate, endDate } = parameters;
-    const UTM_PARAMS = ['utm_campaign', 'utm_content', 'utm_medium', 'utm_source', 'utm_term'];
+    const UTM_PARAMS = [
+      'utm_campaign',
+      'utm_content',
+      'utm_medium',
+      'utm_source',
+      'utm_term',
+    ];
     const result: Record<string, any[]> = {};
 
     // 构建过滤条件
@@ -765,7 +807,8 @@ export class ReportsService {
     }
 
     // 是否需要 join session
-    const needJoinSession = filters.country || filters.browser || filters.os || filters.device;
+    const needJoinSession =
+      filters.country || filters.browser || filters.os || filters.device;
     const joinSessionClause = needJoinSession
       ? 'LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
       : '';
@@ -825,17 +868,14 @@ export class ReportsService {
       endDate = new Date(endDate);
     }
 
-    if (!startDate || !endDate || isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
-      console.error('Invalid date range:', { startDate, endDate });
+    if (
+      !startDate ||
+      !endDate ||
+      isNaN(startDate.getTime()) ||
+      isNaN(endDate.getTime())
+    ) {
       return [];
     }
-
-    console.log('Processing retention query:', {
-      websiteId,
-      startDate: startDate.toISOString(),
-      endDate: endDate.toISOString(),
-      filters,
-    });
 
     // 构建过滤条件
     let filterConditions = '';
@@ -871,7 +911,8 @@ export class ReportsService {
     }
 
     // 是否需要 join session
-    const needJoinSession = filters.country || filters.browser || filters.os || filters.device;
+    const needJoinSession =
+      filters.country || filters.browser || filters.os || filters.device;
     const joinSessionClause = needJoinSession
       ? 'LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
       : '';
@@ -1002,9 +1043,6 @@ export class ReportsService {
     try {
       const result = await this.dataSource.query(cohortQuery, queryParams);
 
-      console.log('Retention query result:', JSON.stringify(result, null, 2));
-      console.log('Query params:', queryParams);
-
       const formattedResult = result.map((row: any) => {
         // 处理日期格式
         let dateStr = row.date;
@@ -1024,7 +1062,6 @@ export class ReportsService {
         };
       });
 
-      console.log('Formatted retention result:', JSON.stringify(formattedResult, null, 2));
       return formattedResult;
     } catch (error) {
       console.error('Error executing retention query:', error);
@@ -1034,4 +1071,3 @@ export class ReportsService {
     }
   }
 }
-

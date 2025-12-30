@@ -19,4 +19,3 @@ export class UpdateSegmentDto extends PartialType(CreateSegmentDto) {
   @IsObject()
   parameters?: Record<string, any>;
 }
-

@@ -28,4 +28,3 @@ import { Team } from '../../entities/team.entity';
   exports: [AuthService],
 })
 export class AuthModule {}
-

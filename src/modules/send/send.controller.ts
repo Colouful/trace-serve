@@ -25,4 +25,3 @@ export class HeartbeatController {
     return { ok: true };
   }
 }
-

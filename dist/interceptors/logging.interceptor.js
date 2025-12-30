@@ -46,7 +46,12 @@ let LoggingInterceptor = class LoggingInterceptor {
                     }
                     if (value && typeof value === 'object' && value.constructor) {
                         const constructorName = value.constructor.name;
-                        if (['Socket', 'Server', 'IncomingMessage', 'ServerResponse'].includes(constructorName)) {
+                        if ([
+                            'Socket',
+                            'Server',
+                            'IncomingMessage',
+                            'ServerResponse',
+                        ].includes(constructorName)) {
                             return `[${constructorName}]`;
                         }
                     }

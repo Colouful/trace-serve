@@ -18,4 +18,3 @@ import { SendModule } from '../send/send.module';
   exports: [LinksService],
 })
 export class LinksModule {}
-

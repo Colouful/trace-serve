@@ -52,4 +52,3 @@ export class Report {
   @JoinColumn({ name: 'website_id' })
   website: Website;
 }
-

@@ -20,4 +20,3 @@ export class UpdateWebsiteDto {
   @Matches(/^[a-zA-Z0-9]{8,50}$/)
   shareId?: string | null;
 }
-

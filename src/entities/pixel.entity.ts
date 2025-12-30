@@ -50,4 +50,3 @@ export class Pixel {
   @JoinColumn({ name: 'team_id' })
   team?: Team;
 }
-

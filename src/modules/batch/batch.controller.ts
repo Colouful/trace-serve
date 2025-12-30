@@ -14,4 +14,3 @@ export class BatchController {
     return this.batchService.processBatch(events, request);
   }
 }
-

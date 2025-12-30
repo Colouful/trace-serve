@@ -7,4 +7,3 @@ export class UpdateTeamUserDto {
   @IsEnum(TeamRole)
   role: TeamRole;
 }
-

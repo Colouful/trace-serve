@@ -70,7 +70,10 @@ function flattenJSON(eventData, keyValues = [], parentKey = '') {
     return Object.keys(eventData).reduce((acc, key) => {
         const value = eventData[key];
         const type = typeof eventData[key];
-        if (value && type === 'object' && !Array.isArray(value) && !isValidDateValue(value)) {
+        if (value &&
+            type === 'object' &&
+            !Array.isArray(value) &&
+            !isValidDateValue(value)) {
             flattenJSON(value, acc.keyValues, getKeyName(key, parentKey));
         }
         else {

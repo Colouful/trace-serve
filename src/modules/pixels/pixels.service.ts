@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Pixel } from '../../entities/pixel.entity';
@@ -26,12 +31,17 @@ export class PixelsService {
   ) {
     const queryBuilder = this.pixelRepository.createQueryBuilder('pixel');
 
-    queryBuilder.where('pixel.userId = :userId', { userId }).andWhere('pixel.deletedAt IS NULL');
+    queryBuilder
+      .where('pixel.userId = :userId', { userId })
+      .andWhere('pixel.deletedAt IS NULL');
 
     if (search) {
-      queryBuilder.andWhere('(pixel.name LIKE :search OR pixel.slug LIKE :search)', {
-        search: `%${search}%`,
-      });
+      queryBuilder.andWhere(
+        '(pixel.name LIKE :search OR pixel.slug LIKE :search)',
+        {
+          search: `%${search}%`,
+        },
+      );
     }
 
     const skip = (page - 1) * pageSize;
@@ -100,7 +110,10 @@ export class PixelsService {
       await this.pixelRepository.update(pixelId, data);
       return this.findOne(pixelId);
     } catch (error: any) {
-      if (error.message?.toLowerCase().includes('unique constraint') && error.message.includes('slug')) {
+      if (
+        error.message?.toLowerCase().includes('unique constraint') &&
+        error.message.includes('slug')
+      ) {
         throw new BadRequestException('That slug is already taken.');
       }
       throw error;
@@ -154,7 +167,9 @@ export class PixelsService {
       const teamUser = await this.teamUserRepository.findOne({
         where: { teamId: pixel.teamId, userId: user.userId },
       });
-      return teamUser && hasPermission(teamUser.role, PERMISSIONS.WEBSITE_UPDATE);
+      return (
+        teamUser && hasPermission(teamUser.role, PERMISSIONS.WEBSITE_UPDATE)
+      );
     }
 
     return false;
@@ -178,10 +193,11 @@ export class PixelsService {
       const teamUser = await this.teamUserRepository.findOne({
         where: { teamId: pixel.teamId, userId: user.userId },
       });
-      return teamUser && hasPermission(teamUser.role, PERMISSIONS.WEBSITE_DELETE);
+      return (
+        teamUser && hasPermission(teamUser.role, PERMISSIONS.WEBSITE_DELETE)
+      );
     }
 
     return false;
   }
 }
-

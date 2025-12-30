@@ -20,4 +20,3 @@ import { PermissionsModule } from '../../common/services/permissions.module';
   exports: [TeamsService],
 })
 export class TeamsModule {}
-

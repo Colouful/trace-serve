@@ -3,7 +3,7 @@ export declare class AdminTeamsController {
     private readonly teamsService;
     constructor(teamsService: TeamsService);
     findAll(page?: number, pageSize?: number, search?: string, orderBy?: string, sortDescending?: boolean, user?: any): Promise<{
-        data: import("../../entities").Team[];
+        data: any[];
         count: number;
         page: number;
         pageSize: number;

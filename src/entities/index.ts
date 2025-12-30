@@ -12,4 +12,3 @@ export * from './session-data.entity';
 export * from './report.entity';
 export * from './segment.entity';
 export * from './revenue.entity';
-

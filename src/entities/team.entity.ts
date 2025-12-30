@@ -22,7 +22,13 @@ export class Team {
   @Column({ type: 'varchar', length: 50 })
   name: string;
 
-  @Column({ name: 'access_code', type: 'varchar', length: 50, unique: true, nullable: true })
+  @Column({
+    name: 'access_code',
+    type: 'varchar',
+    length: 50,
+    unique: true,
+    nullable: true,
+  })
   accessCode?: string;
 
   @Column({ name: 'logo_url', type: 'varchar', length: 2183, nullable: true })
@@ -49,4 +55,3 @@ export class Team {
   @OneToMany(() => Pixel, (pixel) => pixel.team)
   pixels: Pixel[];
 }
-

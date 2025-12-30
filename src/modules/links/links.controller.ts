@@ -12,7 +12,12 @@ import {
   Req,
   NotFoundException,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { Response, Request } from 'express';
 import { LinksService } from './links.service';
 import { CreateLinkDto } from './dto/create-link.dto';
@@ -37,7 +42,11 @@ export class LinksController {
   @ApiOperation({ summary: '链接重定向（公开接口）' })
   @Public()
   @Get('q/:slug')
-  async redirect(@Param('slug') slug: string, @Req() request: Request, @Res() res: Response) {
+  async redirect(
+    @Param('slug') slug: string,
+    @Req() request: Request,
+    @Res() res: Response,
+  ) {
     try {
       const link = await this.linksService.findBySlug(slug);
 
@@ -46,15 +55,21 @@ export class LinksController {
         const protocol = request.protocol || 'http';
         const host = request.get('host') || '';
         const fullUrl = `${protocol}://${host}${request.originalUrl || request.url}`;
-        
+
         const payload = {
           type: 'event',
           payload: {
             link: link.id,
             url: fullUrl,
-            referrer: request.headers.referer || request.headers.referrer || null,
+            referrer:
+              request.headers.referer || request.headers.referrer || null,
             userAgent: request.headers['user-agent'] || null,
-            ip: (request.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || request.ip || null,
+            ip:
+              (request.headers['x-forwarded-for'] as string)
+                ?.split(',')[0]
+                ?.trim() ||
+              request.ip ||
+              null,
           },
         };
         await this.sendService.sendEvent(payload as any, request);
@@ -104,10 +119,16 @@ export class LinksController {
 
   @ApiOperation({ summary: '创建链接' })
   @Post()
-  async create(@Body() createLinkDto: CreateLinkDto, @CurrentUser() user?: any) {
+  async create(
+    @Body() createLinkDto: CreateLinkDto,
+    @CurrentUser() user?: any,
+  ) {
     if (
       (createLinkDto.teamId &&
-        !(await this.websitesService.canCreateTeamWebsite(user, createLinkDto.teamId))) ||
+        !(await this.websitesService.canCreateTeamWebsite(
+          user,
+          createLinkDto.teamId,
+        ))) ||
       !(await this.websitesService.canCreateWebsite(user))
     ) {
       throw new ForbiddenException();
@@ -141,4 +162,3 @@ export class LinksController {
     return { message: 'Link deleted successfully' };
   }
 }
-

@@ -1,4 +1,12 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Inject, forwardRef } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  forwardRef,
+  Logger,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, In } from 'typeorm';
 import { Team } from '../../entities/team.entity';
@@ -14,6 +22,8 @@ import { JoinTeamDto } from './dto/join-team.dto';
 
 @Injectable()
 export class TeamsService {
+  private readonly logger = new Logger(TeamsService.name);
+
   constructor(
     @InjectRepository(Team)
     private teamRepository: Repository<Team>,
@@ -42,7 +52,9 @@ export class TeamsService {
       .andWhere('team.deletedAt IS NULL');
 
     if (search) {
-      queryBuilder.andWhere('team.name LIKE :search', { search: `%${search}%` });
+      queryBuilder.andWhere('team.name LIKE :search', {
+        search: `%${search}%`,
+      });
     }
 
     const skip = (page - 1) * pageSize;
@@ -55,11 +67,17 @@ export class TeamsService {
     queryBuilder
       .leftJoinAndSelect('team.members', 'members')
       .leftJoinAndSelect('members.user', 'user')
-      .loadRelationCountAndMap('team.websiteCount', 'team.websites', 'websites', (qb) =>
-        qb.where('websites.deletedAt IS NULL'),
+      .loadRelationCountAndMap(
+        'team.websiteCount',
+        'team.websites',
+        'websites',
+        (qb) => qb.where('websites.deletedAt IS NULL'),
       )
-      .loadRelationCountAndMap('team.memberCount', 'team.members', 'members', (qb) =>
-        qb.where('user.deletedAt IS NULL'),
+      .loadRelationCountAndMap(
+        'team.memberCount',
+        'team.members',
+        'members',
+        (qb) => qb.where('user.deletedAt IS NULL'),
       );
 
     const [data, count] = await queryBuilder.getManyAndCount();
@@ -102,9 +120,49 @@ export class TeamsService {
   }
 
   async findByAccessCode(accessCode: string) {
-    return this.teamRepository.findOne({
-      where: { accessCode, deletedAt: null },
-    });
+    const trimmedAccessCode = accessCode?.trim() || '';
+
+    // 尝试精确匹配
+    const rawTeam = await this.teamRepository.query(
+      'SELECT team_id, name, access_code, deleted_at FROM team WHERE access_code = ? AND deleted_at IS NULL',
+      [trimmedAccessCode],
+    );
+
+    // 如果没找到，尝试使用 TRIM
+    if (!rawTeam || rawTeam.length === 0) {
+      const rawTeamTrimmed = await this.teamRepository.query(
+        'SELECT team_id, name, access_code, deleted_at FROM team WHERE TRIM(access_code) = ? AND deleted_at IS NULL',
+        [trimmedAccessCode],
+      );
+      if (rawTeamTrimmed && rawTeamTrimmed.length > 0) {
+        return await this.teamRepository.findOne({
+          where: { id: rawTeamTrimmed[0].team_id },
+        });
+      }
+    }
+
+    // 如果还没找到，尝试不区分大小写查询
+    if (!rawTeam || rawTeam.length === 0) {
+      const rawTeamCaseInsensitive = await this.teamRepository.query(
+        'SELECT team_id, name, access_code, deleted_at FROM team WHERE UPPER(TRIM(access_code)) = UPPER(?) AND deleted_at IS NULL',
+        [trimmedAccessCode],
+      );
+      if (rawTeamCaseInsensitive && rawTeamCaseInsensitive.length > 0) {
+        return await this.teamRepository.findOne({
+          where: { id: rawTeamCaseInsensitive[0].team_id },
+        });
+      }
+    }
+
+    // 如果找到了，返回团队
+    if (rawTeam && rawTeam.length > 0) {
+      const raw = rawTeam[0];
+      return await this.teamRepository.findOne({
+        where: { id: raw.team_id },
+      });
+    }
+
+    return null;
   }
 
   async create(createTeamDto: CreateTeamDto, userId: string) {
@@ -165,7 +223,11 @@ export class TeamsService {
 
     try {
       if (cloudMode) {
-        await queryRunner.manager.update(Team, { id: teamId }, { deletedAt: new Date() });
+        await queryRunner.manager.update(
+          Team,
+          { id: teamId },
+          { deletedAt: new Date() },
+        );
       } else {
         await queryRunner.manager.delete(TeamUser, { teamId });
         await queryRunner.manager.delete(Team, { id: teamId });
@@ -202,7 +264,7 @@ export class TeamsService {
       role: ROLES.TEAM_MEMBER,
     });
 
-    return this.teamUserRepository.save(teamUser);
+    return await this.teamUserRepository.save(teamUser);
   }
 
   async getTeamUser(teamId: string, userId: string) {
@@ -240,7 +302,11 @@ export class TeamsService {
     );
   }
 
-  async canDeleteTeamUser(user: any, teamId: string, removeUserId: string): Promise<boolean> {
+  async canDeleteTeamUser(
+    user: any,
+    teamId: string,
+    removeUserId: string,
+  ): Promise<boolean> {
     return this.permissionsService.canDeleteTeamUser(
       { id: user.userId, role: user.role, isAdmin: user.isAdmin },
       teamId,
@@ -262,7 +328,9 @@ export class TeamsService {
       .andWhere('user.deletedAt IS NULL');
 
     if (search) {
-      queryBuilder.andWhere('user.username LIKE :search', { search: `%${search}%` });
+      queryBuilder.andWhere('user.username LIKE :search', {
+        search: `%${search}%`,
+      });
     }
 
     queryBuilder.orderBy('teamUser.createdAt', 'ASC');
@@ -376,17 +444,32 @@ export class TeamsService {
     queryBuilder
       .leftJoinAndSelect('team.members', 'members')
       .leftJoinAndSelect('members.user', 'user')
-      .loadRelationCountAndMap('team.websiteCount', 'team.websites', 'websites', (qb) =>
-        qb.where('websites.deletedAt IS NULL'),
+      .loadRelationCountAndMap(
+        'team.websiteCount',
+        'team.websites',
+        'websites',
+        (qb) => qb.where('websites.deletedAt IS NULL'),
       )
-      .loadRelationCountAndMap('team.memberCount', 'team.members', 'members', (qb) =>
-        qb.where('user.deletedAt IS NULL'),
+      .loadRelationCountAndMap(
+        'team.memberCount',
+        'team.members',
+        'members',
+        (qb) => qb.where('user.deletedAt IS NULL'),
       );
 
     const [data, count] = await queryBuilder.getManyAndCount();
 
+    // 将 websiteCount 和 memberCount 转换为 _count 格式
+    const dataWithCount = data.map((team: any) => ({
+      ...team,
+      _count: {
+        websites: team.websiteCount ?? 0,
+        members: team.memberCount ?? 0,
+      },
+    }));
+
     return {
-      data,
+      data: dataWithCount,
       count,
       page,
       pageSize,
@@ -395,4 +478,3 @@ export class TeamsService {
     };
   }
 }
-

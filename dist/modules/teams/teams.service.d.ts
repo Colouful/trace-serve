@@ -11,6 +11,7 @@ export declare class TeamsService {
     private websiteRepository;
     private dataSource;
     private permissionsService;
+    private readonly logger;
     constructor(teamRepository: Repository<Team>, teamUserRepository: Repository<TeamUser>, websiteRepository: Repository<Website>, dataSource: DataSource, permissionsService: PermissionsService);
     findAll(userId: string, page?: number, pageSize?: number, search?: string, orderBy?: string, sortDescending?: boolean): Promise<{
         data: Team[];
@@ -51,7 +52,7 @@ export declare class TeamsService {
         search: string;
     }>;
     findAllForAdmin(page?: number, pageSize?: number, search?: string, orderBy?: string, sortDescending?: boolean): Promise<{
-        data: Team[];
+        data: any[];
         count: number;
         page: number;
         pageSize: number;

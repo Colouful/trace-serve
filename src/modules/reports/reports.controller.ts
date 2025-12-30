@@ -10,7 +10,12 @@ import {
   UseGuards,
   ForbiddenException,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { ReportsService } from './reports.service';
 import { CreateReportDto } from './dto/create-report.dto';
 import { UpdateReportDto } from './dto/update-report.dto';
@@ -62,8 +67,16 @@ export class ReportsController {
 
   @ApiOperation({ summary: '创建报告' })
   @Post()
-  async create(@Body() createReportDto: CreateReportDto, @CurrentUser() user?: any) {
-    if (!(await this.websitesService.canUpdateWebsite(user, createReportDto.websiteId))) {
+  async create(
+    @Body() createReportDto: CreateReportDto,
+    @CurrentUser() user?: any,
+  ) {
+    if (
+      !(await this.websitesService.canUpdateWebsite(
+        user,
+        createReportDto.websiteId,
+      ))
+    ) {
       throw new ForbiddenException();
     }
 
@@ -72,7 +85,10 @@ export class ReportsController {
 
   @ApiOperation({ summary: '获取单个报告' })
   @Get(':reportId')
-  async findOne(@Param('reportId') reportId: string, @CurrentUser() user?: any) {
+  async findOne(
+    @Param('reportId') reportId: string,
+    @CurrentUser() user?: any,
+  ) {
     const report = await this.reportsService.findOne(reportId);
 
     if (!(await this.websitesService.canViewWebsite(user, report.websiteId))) {
@@ -91,7 +107,9 @@ export class ReportsController {
   ) {
     const report = await this.reportsService.findOne(reportId);
 
-    if (!(await this.websitesService.canUpdateWebsite(user, report.websiteId))) {
+    if (
+      !(await this.websitesService.canUpdateWebsite(user, report.websiteId))
+    ) {
       throw new ForbiddenException();
     }
 
@@ -103,7 +121,9 @@ export class ReportsController {
   async remove(@Param('reportId') reportId: string, @CurrentUser() user?: any) {
     const report = await this.reportsService.findOne(reportId);
 
-    if (!(await this.websitesService.canDeleteWebsite(user, report.websiteId))) {
+    if (
+      !(await this.websitesService.canDeleteWebsite(user, report.websiteId))
+    ) {
       throw new ForbiddenException();
     }
 
@@ -113,8 +133,13 @@ export class ReportsController {
 
   @ApiOperation({ summary: '获取分解报告数据' })
   @Post('breakdown')
-  async getBreakdown(@Body() breakdownDto: BreakdownRequestDto, @CurrentUser() user?: any) {
-    if (!(await this.websitesService.canViewWebsite(user, breakdownDto.websiteId))) {
+  async getBreakdown(
+    @Body() breakdownDto: BreakdownRequestDto,
+    @CurrentUser() user?: any,
+  ) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, breakdownDto.websiteId))
+    ) {
       throw new ForbiddenException();
     }
 
@@ -127,8 +152,13 @@ export class ReportsController {
 
   @ApiOperation({ summary: '获取旅程报告数据' })
   @Post('journey')
-  async getJourney(@Body() reportDto: JourneyRequestDto, @CurrentUser() user?: any) {
-    if (!(await this.websitesService.canViewWebsite(user, reportDto.websiteId))) {
+  async getJourney(
+    @Body() reportDto: JourneyRequestDto,
+    @CurrentUser() user?: any,
+  ) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, reportDto.websiteId))
+    ) {
       throw new ForbiddenException();
     }
 
@@ -141,8 +171,13 @@ export class ReportsController {
 
   @ApiOperation({ summary: '获取归因报告数据' })
   @Post('attribution')
-  async getAttribution(@Body() reportDto: BreakdownRequestDto, @CurrentUser() user?: any) {
-    if (!(await this.websitesService.canViewWebsite(user, reportDto.websiteId))) {
+  async getAttribution(
+    @Body() reportDto: BreakdownRequestDto,
+    @CurrentUser() user?: any,
+  ) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, reportDto.websiteId))
+    ) {
       throw new ForbiddenException();
     }
 
@@ -155,8 +190,13 @@ export class ReportsController {
 
   @ApiOperation({ summary: '获取漏斗报告数据' })
   @Post('funnel')
-  async getFunnel(@Body() reportDto: FunnelRequestDto, @CurrentUser() user?: any) {
-    if (!(await this.websitesService.canViewWebsite(user, reportDto.websiteId))) {
+  async getFunnel(
+    @Body() reportDto: FunnelRequestDto,
+    @CurrentUser() user?: any,
+  ) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, reportDto.websiteId))
+    ) {
       throw new ForbiddenException();
     }
 
@@ -170,7 +210,9 @@ export class ReportsController {
   @ApiOperation({ summary: '获取目标报告数据' })
   @Post('goal')
   async getGoal(@Body() reportDto: GoalRequestDto, @CurrentUser() user?: any) {
-    if (!(await this.websitesService.canViewWebsite(user, reportDto.websiteId))) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, reportDto.websiteId))
+    ) {
       throw new ForbiddenException();
     }
 
@@ -183,8 +225,13 @@ export class ReportsController {
 
   @ApiOperation({ summary: '获取收入报告数据' })
   @Post('revenue')
-  async getRevenue(@Body() reportDto: BreakdownRequestDto, @CurrentUser() user?: any) {
-    if (!(await this.websitesService.canViewWebsite(user, reportDto.websiteId))) {
+  async getRevenue(
+    @Body() reportDto: BreakdownRequestDto,
+    @CurrentUser() user?: any,
+  ) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, reportDto.websiteId))
+    ) {
       throw new ForbiddenException();
     }
 
@@ -197,8 +244,13 @@ export class ReportsController {
 
   @ApiOperation({ summary: '获取UTM报告数据' })
   @Post('utm')
-  async getUtm(@Body() reportDto: BreakdownRequestDto, @CurrentUser() user?: any) {
-    if (!(await this.websitesService.canViewWebsite(user, reportDto.websiteId))) {
+  async getUtm(
+    @Body() reportDto: BreakdownRequestDto,
+    @CurrentUser() user?: any,
+  ) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, reportDto.websiteId))
+    ) {
       throw new ForbiddenException();
     }
 
@@ -211,12 +263,15 @@ export class ReportsController {
 
   @ApiOperation({ summary: '获取留存报告数据' })
   @Post('retention')
-  async getRetention(@Body() reportDto: BreakdownRequestDto, @CurrentUser() user?: any) {
-    if (!(await this.websitesService.canViewWebsite(user, reportDto.websiteId))) {
+  async getRetention(
+    @Body() reportDto: BreakdownRequestDto,
+    @CurrentUser() user?: any,
+  ) {
+    if (
+      !(await this.websitesService.canViewWebsite(user, reportDto.websiteId))
+    ) {
       throw new ForbiddenException();
     }
-
-    console.log('Retention request:', JSON.stringify(reportDto, null, 2));
 
     const result = await this.reportsService.getRetention(
       reportDto.websiteId,
@@ -224,8 +279,6 @@ export class ReportsController {
       reportDto.filters || {},
     );
 
-    console.log('Retention response:', JSON.stringify(result, null, 2));
     return result;
   }
 }
-

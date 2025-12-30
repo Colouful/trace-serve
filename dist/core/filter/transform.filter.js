@@ -16,8 +16,6 @@ let HttpExceptionFilter = class HttpExceptionFilter {
         const response = ctx.getResponse();
         const request = ctx.getRequest();
         const status = exception.getStatus();
-        console.log(`[${timestamp}] '===status===' ${status}`);
-        console.log(`[${timestamp}] '===response===' ${response}`);
         const exceptionResponse = exception.getResponse();
         let validMessage = '';
         if (typeof exceptionResponse === 'object') {
@@ -43,7 +41,6 @@ let HttpExceptionFilter = class HttpExceptionFilter {
             timestamp,
             path: request.url,
         };
-        console.log(errorResponse);
         response
             .status(status === 400 ? 200 : status)
             .header('Content-Type', 'application/json; charset=utf-8')

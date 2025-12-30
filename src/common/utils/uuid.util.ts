@@ -8,7 +8,9 @@ function hash(...args: string[]): string {
 }
 
 function secret(): string {
-  return hash(process.env.APP_SECRET || process.env.DATABASE_URL || 'default-secret');
+  return hash(
+    process.env.APP_SECRET || process.env.DATABASE_URL || 'default-secret',
+  );
 }
 
 export function uuid(...args: any[]): string {
@@ -18,4 +20,3 @@ export function uuid(...args: any[]): string {
 
   return process.env.USE_UUIDV7 === 'true' ? uuidv7() : uuidv4();
 }
-

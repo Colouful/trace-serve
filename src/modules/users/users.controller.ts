@@ -13,7 +13,12 @@ import {
   Inject,
   forwardRef,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -76,7 +81,10 @@ export class UsersController {
 
   @ApiOperation({ summary: '创建用户' })
   @Post()
-  async create(@Body() createUserDto: CreateUserDto, @CurrentUser() user?: any) {
+  async create(
+    @Body() createUserDto: CreateUserDto,
+    @CurrentUser() user?: any,
+  ) {
     if (!(await this.usersService.canCreateUser(user))) {
       throw new ForbiddenException();
     }
@@ -156,4 +164,3 @@ export class UsersController {
     );
   }
 }
-

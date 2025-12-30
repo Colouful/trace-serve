@@ -20,7 +20,11 @@ exports.AdminModule = AdminModule;
 exports.AdminModule = AdminModule = __decorate([
     (0, common_1.Module)({
         imports: [users_module_1.UsersModule, websites_module_1.WebsitesModule, teams_module_1.TeamsModule],
-        controllers: [admin_users_controller_1.AdminUsersController, admin_websites_controller_1.AdminWebsitesController, admin_teams_controller_1.AdminTeamsController],
+        controllers: [
+            admin_users_controller_1.AdminUsersController,
+            admin_websites_controller_1.AdminWebsitesController,
+            admin_teams_controller_1.AdminTeamsController,
+        ],
     })
 ], AdminModule);
 //# sourceMappingURL=admin.module.js.map

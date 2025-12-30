@@ -13,7 +13,7 @@ import { IoAdapter } from '@nestjs/platform-socket.io';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  
+
   // 配置 WebSocket
   app.useWebSocketAdapter(new IoAdapter(app));
 

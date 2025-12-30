@@ -7,12 +7,8 @@ import { Session } from '../../entities/session.entity';
 import { WebsitesModule } from '../websites/websites.module';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([WebsiteEvent, Session]),
-    WebsitesModule,
-  ],
+  imports: [TypeOrmModule.forFeature([WebsiteEvent, Session]), WebsitesModule],
   controllers: [RealtimeController],
   providers: [RealtimeService],
 })
 export class RealtimeModule {}
-

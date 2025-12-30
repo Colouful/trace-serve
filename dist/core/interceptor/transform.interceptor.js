@@ -11,6 +11,13 @@ const common_1 = require("@nestjs/common");
 const rxjs_1 = require("rxjs");
 let TransformInterceptor = class TransformInterceptor {
     intercept(context, next) {
+        const request = context.switchToHttp().getRequest();
+        const response = context.switchToHttp().getResponse();
+        if (request.url && request.url.startsWith('/api/')) {
+            response.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+            response.setHeader('Pragma', 'no-cache');
+            response.setHeader('Expires', '0');
+        }
         return next.handle().pipe((0, rxjs_1.map)((data) => {
             return {
                 data: data,

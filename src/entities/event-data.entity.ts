@@ -29,10 +29,21 @@ export class EventData {
   @Column({ name: 'data_key', type: 'varchar', length: 500 })
   dataKey: string;
 
-  @Column({ name: 'string_value', type: 'varchar', length: 500, nullable: true })
+  @Column({
+    name: 'string_value',
+    type: 'varchar',
+    length: 500,
+    nullable: true,
+  })
   stringValue?: string;
 
-  @Column({ name: 'number_value', type: 'decimal', precision: 19, scale: 4, nullable: true })
+  @Column({
+    name: 'number_value',
+    type: 'decimal',
+    precision: 19,
+    scale: 4,
+    nullable: true,
+  })
   numberValue?: number;
 
   @Column({ name: 'date_value', type: 'timestamp', nullable: true })
@@ -52,4 +63,3 @@ export class EventData {
   @JoinColumn({ name: 'website_event_id' })
   websiteEvent: WebsiteEvent;
 }
-

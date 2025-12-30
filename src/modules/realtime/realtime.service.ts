@@ -16,7 +16,8 @@ export class RealtimeService {
   ) {}
 
   async getRealtimeData(websiteId: string, startDate?: Date, endDate?: Date) {
-    const start = startDate || subMinutes(startOfMinute(new Date()), REALTIME_RANGE);
+    const start =
+      startDate || subMinutes(startOfMinute(new Date()), REALTIME_RANGE);
     const end = endDate || new Date();
 
     // Get recent activity
@@ -29,7 +30,11 @@ export class RealtimeService {
         'event.url_path as urlPath',
         'event.referrer_domain as referrerDomain',
       ])
-      .leftJoin('session', 'session', 'session.session_id = event.session_id AND session.website_id = event.website_id')
+      .leftJoin(
+        'session',
+        'session',
+        'session.session_id = event.session_id AND session.website_id = event.website_id',
+      )
       .addSelect('session.browser', 'browser')
       .addSelect('session.os', 'os')
       .addSelect('session.device', 'device')
@@ -109,7 +114,10 @@ export class RealtimeService {
       },
       totals: {
         views: pageviews.reduce((sum: number, p: any) => sum + Number(p.y), 0),
-        visitors: sessions.reduce((sum: number, s: any) => sum + Number(s.y), 0),
+        visitors: sessions.reduce(
+          (sum: number, s: any) => sum + Number(s.y),
+          0,
+        ),
         events: activity.filter((e: any) => e.eventName).length,
         countries: Object.keys(countries).length,
       },
@@ -117,4 +125,3 @@ export class RealtimeService {
     };
   }
 }
-

@@ -41,7 +41,9 @@ let PixelsController = class PixelsController {
                         url: fullUrl,
                         referrer: request.headers.referer || null,
                         userAgent: request.headers['user-agent'] || '',
-                        ip: request.headers['x-forwarded-for']?.split(',')[0]?.trim() || '',
+                        ip: request.headers['x-forwarded-for']
+                            ?.split(',')[0]
+                            ?.trim() || '',
                     },
                 };
                 await this.sendService.sendEvent(payload, request);

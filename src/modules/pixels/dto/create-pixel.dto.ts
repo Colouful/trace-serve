@@ -22,4 +22,3 @@ export class CreatePixelDto {
   @IsUUID()
   teamId?: string;
 }
-

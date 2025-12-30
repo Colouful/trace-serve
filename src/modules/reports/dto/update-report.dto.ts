@@ -24,4 +24,3 @@ export class UpdateReportDto extends PartialType(CreateReportDto) {
   @IsObject()
   parameters?: Record<string, any>;
 }
-

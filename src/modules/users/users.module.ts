@@ -39,4 +39,3 @@ import { PermissionsModule } from '../../common/services/permissions.module';
   exports: [UsersService],
 })
 export class UsersModule {}
-

@@ -1,5 +1,15 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsDate, IsNumber, IsArray, IsString, IsEnum, IsUUID, ValidateNested, IsOptional, IsObject } from 'class-validator';
+import {
+  IsDate,
+  IsNumber,
+  IsArray,
+  IsString,
+  IsEnum,
+  IsUUID,
+  ValidateNested,
+  IsOptional,
+  IsObject,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class FunnelStepDto {
@@ -49,4 +59,3 @@ export class FunnelRequestDto {
   @IsObject()
   filters?: Record<string, any>;
 }
-

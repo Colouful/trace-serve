@@ -25,7 +25,10 @@ export function detectOS(userAgent: string): string | null {
 /**
  * 从 userAgent 和 screen 信息中提取设备类型
  */
-export function detectDevice(userAgent: string, screen?: string): string | null {
+export function detectDevice(
+  userAgent: string,
+  screen?: string,
+): string | null {
   if (!userAgent) return null;
 
   const parser = new UAParser(userAgent);
@@ -51,4 +54,3 @@ export function detectDevice(userAgent: string, screen?: string): string | null 
   // 默认返回 desktop
   return 'desktop';
 }
-

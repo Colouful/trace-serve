@@ -30,7 +30,12 @@ export class User {
   @Column({ name: 'logo_url', type: 'varchar', length: 2183, nullable: true })
   logoUrl?: string;
 
-  @Column({ name: 'display_name', type: 'varchar', length: 255, nullable: true })
+  @Column({
+    name: 'display_name',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
   displayName?: string;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
@@ -60,4 +65,3 @@ export class User {
   @OneToMany(() => Report, (report) => report.user)
   reports: Report[];
 }
-

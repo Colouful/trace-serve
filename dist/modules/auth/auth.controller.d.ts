@@ -65,4 +65,19 @@ export declare class AuthController {
         pixels: import("../../entities").Pixel[];
         reports: import("../../entities").Report[];
     }>;
+    passwordlessLogin(ticket: string): Promise<{
+        token: string;
+        userInfo: {
+            id: any;
+            username: any;
+            role: any;
+            createdAt: any;
+            isAdmin: boolean;
+            teams: {
+                id: string;
+                name: string;
+                role: string;
+            }[];
+        };
+    }>;
 }

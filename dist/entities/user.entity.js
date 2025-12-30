@@ -40,7 +40,12 @@ __decorate([
     __metadata("design:type", String)
 ], User.prototype, "logoUrl", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ name: 'display_name', type: 'varchar', length: 255, nullable: true }),
+    (0, typeorm_1.Column)({
+        name: 'display_name',
+        type: 'varchar',
+        length: 255,
+        nullable: true,
+    }),
     __metadata("design:type", String)
 ], User.prototype, "displayName", void 0);
 __decorate([

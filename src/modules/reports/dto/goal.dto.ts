@@ -1,5 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsDate, IsOptional, IsString, IsUUID, ValidateNested } from 'class-validator';
+import {
+  IsDate,
+  IsOptional,
+  IsString,
+  IsUUID,
+  ValidateNested,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class GoalParametersDto {
@@ -46,4 +52,3 @@ export class GoalRequestDto {
   @IsOptional()
   filters?: Record<string, any>;
 }
-

@@ -12,4 +12,3 @@ import { TeamsModule } from '../teams/teams.module';
   controllers: [MeController],
 })
 export class MeModule {}
-

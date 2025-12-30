@@ -38,4 +38,3 @@ export class Segment {
   @JoinColumn({ name: 'website_id' })
   website: Website;
 }
-

@@ -39,4 +39,3 @@ import { Revenue } from '../../entities/revenue.entity';
   exports: [SendService],
 })
 export class SendModule {}
-

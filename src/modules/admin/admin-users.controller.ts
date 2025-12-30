@@ -1,5 +1,16 @@
-import { Controller, Get, Query, UseGuards, ForbiddenException } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  Controller,
+  Get,
+  Query,
+  UseGuards,
+  ForbiddenException,
+} from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { UsersService } from '../users/users.service';
 import { JwtAuthGuard } from '../../core/guard/jwt.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -39,4 +50,3 @@ export class AdminUsersController {
     );
   }
 }
-

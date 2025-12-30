@@ -14,4 +14,3 @@ export class UpdateTeamDto {
   @MaxLength(50)
   accessCode?: string;
 }
-

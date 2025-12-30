@@ -84,14 +84,18 @@ let SendService = class SendService {
         const sessionSalt = (0, crypto_util_1.hash)((0, date_fns_util_1.startOfMonth)(createdAt).toUTCString());
         const visitSalt = (0, crypto_util_1.hash)((0, date_fns_util_1.startOfHour)(createdAt).toUTCString());
         const userAgent = payload.userAgent || request.headers['user-agent'] || '';
-        const ip = payload.ip || request.headers['x-forwarded-for']?.split(',')[0]?.trim() || '';
+        const ip = payload.ip ||
+            request.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
+            '';
         const browser = payload.browser || (0, detect_util_1.detectBrowser)(userAgent);
         const os = payload.os || (0, detect_util_1.detectOS)(userAgent);
         const device = payload.device || (0, detect_util_1.detectDevice)(userAgent, screen);
         const country = null;
         const region = null;
         const city = null;
-        const sessionId = id ? (0, uuid_util_1.uuid)(sourceId, id) : (0, uuid_util_1.uuid)(sourceId, ip, userAgent, sessionSalt);
+        const sessionId = id
+            ? (0, uuid_util_1.uuid)(sourceId, id)
+            : (0, uuid_util_1.uuid)(sourceId, ip, userAgent, sessionSalt);
         const existingSession = await this.sessionRepository.findOne({
             where: { id: sessionId, websiteId: sourceId },
         });
@@ -121,7 +125,9 @@ let SendService = class SendService {
         if (type === EventTypes_1.COLLECTION_TYPE.EVENT) {
             const base = hostname ? `https://${hostname}` : 'https://localhost';
             const currentUrl = new URL(url || '/', base);
-            let urlPath = currentUrl.pathname === '/undefined' ? '' : currentUrl.pathname + currentUrl.hash;
+            let urlPath = currentUrl.pathname === '/undefined'
+                ? ''
+                : currentUrl.pathname + currentUrl.hash;
             const urlQuery = currentUrl.search.substring(1);
             const urlDomain = currentUrl.hostname.replace(/^www./, '');
             let referrerPath;
@@ -186,14 +192,16 @@ let SendService = class SendService {
             await this.websiteEventRepository.save(websiteEvent);
             if (data) {
                 const jsonKeys = (0, data_util_1.flattenJSON)(data);
-                const eventDataRecords = jsonKeys.map(keyValue => ({
+                const eventDataRecords = jsonKeys.map((keyValue) => ({
                     id: (0, uuid_util_1.uuid)(),
                     websiteId: sourceId,
                     websiteEventId,
                     dataKey: keyValue.key,
                     stringValue: (0, data_util_1.getStringValue)(keyValue.value, keyValue.dataType),
                     numberValue: keyValue.dataType === data_util_1.DATA_TYPE.number ? keyValue.value : null,
-                    dateValue: keyValue.dataType === data_util_1.DATA_TYPE.date ? new Date(keyValue.value) : null,
+                    dateValue: keyValue.dataType === data_util_1.DATA_TYPE.date
+                        ? new Date(keyValue.value)
+                        : null,
                     dataType: keyValue.dataType,
                     createdAt,
                 }));
@@ -218,14 +226,16 @@ let SendService = class SendService {
         else if (type === EventTypes_1.COLLECTION_TYPE.IDENTIFY) {
             if (data) {
                 const jsonKeys = (0, data_util_1.flattenJSON)(data);
-                const sessionDataRecords = jsonKeys.map(keyValue => ({
+                const sessionDataRecords = jsonKeys.map((keyValue) => ({
                     id: (0, uuid_util_1.uuid)(),
                     websiteId: sourceId,
                     sessionId,
                     dataKey: keyValue.key,
                     stringValue: (0, data_util_1.getStringValue)(keyValue.value, keyValue.dataType),
                     numberValue: keyValue.dataType === data_util_1.DATA_TYPE.number ? keyValue.value : null,
-                    dateValue: keyValue.dataType === data_util_1.DATA_TYPE.date ? new Date(keyValue.value) : null,
+                    dateValue: keyValue.dataType === data_util_1.DATA_TYPE.date
+                        ? new Date(keyValue.value)
+                        : null,
                     dataType: keyValue.dataType,
                     distinctId: id || null,
                     createdAt,

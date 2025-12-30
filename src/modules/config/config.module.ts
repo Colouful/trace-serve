@@ -5,4 +5,3 @@ import { ConfigController } from './config.controller';
   controllers: [ConfigController],
 })
 export class ConfigModule {}
-

@@ -1,4 +1,10 @@
-import { IsString, IsOptional, IsUUID, MaxLength, Matches } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsUUID,
+  MaxLength,
+  Matches,
+} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateUserDto {
@@ -21,4 +27,3 @@ export class CreateUserDto {
   @Matches(/^(admin|user|view-only)$/i)
   role: string;
 }
-

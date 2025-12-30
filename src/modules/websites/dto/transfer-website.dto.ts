@@ -12,4 +12,3 @@ export class TransferWebsiteDto {
   @IsUUID()
   teamId?: string;
 }
-

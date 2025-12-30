@@ -43,7 +43,11 @@ let LinksController = class LinksController {
                         url: fullUrl,
                         referrer: request.headers.referer || request.headers.referrer || null,
                         userAgent: request.headers['user-agent'] || null,
-                        ip: request.headers['x-forwarded-for']?.split(',')[0]?.trim() || request.ip || null,
+                        ip: request.headers['x-forwarded-for']
+                            ?.split(',')[0]
+                            ?.trim() ||
+                            request.ip ||
+                            null,
                     },
                 };
                 await this.sendService.sendEvent(payload, request);

@@ -9,4 +9,3 @@ export const EVENT_TYPE = {
   LINK_EVENT: 3,
   PIXEL_EVENT: 4,
 } as const;
-

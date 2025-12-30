@@ -19,10 +19,7 @@ let RealtimeModule = class RealtimeModule {
 exports.RealtimeModule = RealtimeModule;
 exports.RealtimeModule = RealtimeModule = __decorate([
     (0, common_1.Module)({
-        imports: [
-            typeorm_1.TypeOrmModule.forFeature([website_event_entity_1.WebsiteEvent, session_entity_1.Session]),
-            websites_module_1.WebsitesModule,
-        ],
+        imports: [typeorm_1.TypeOrmModule.forFeature([website_event_entity_1.WebsiteEvent, session_entity_1.Session]), websites_module_1.WebsitesModule],
         controllers: [realtime_controller_1.RealtimeController],
         providers: [realtime_service_1.RealtimeService],
     })

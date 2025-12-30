@@ -53,4 +53,3 @@ export class Link {
   @JoinColumn({ name: 'team_id' })
   team?: Team;
 }
-

@@ -27,7 +27,13 @@ __decorate([
     __metadata("design:type", String)
 ], Team.prototype, "name", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ name: 'access_code', type: 'varchar', length: 50, unique: true, nullable: true }),
+    (0, typeorm_1.Column)({
+        name: 'access_code',
+        type: 'varchar',
+        length: 50,
+        unique: true,
+        nullable: true,
+    }),
     __metadata("design:type", String)
 ], Team.prototype, "accessCode", void 0);
 __decorate([

@@ -1,5 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsDate, IsNumber, IsOptional, IsString, IsUUID, ValidateNested, IsObject } from 'class-validator';
+import {
+  IsDate,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  ValidateNested,
+  IsObject,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class JourneyParametersDto {
@@ -43,4 +51,3 @@ export class JourneyRequestDto {
   @IsObject()
   filters?: Record<string, any>;
 }
-

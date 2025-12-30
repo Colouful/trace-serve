@@ -9,7 +9,7 @@ export declare class UsersController {
     private readonly teamsService;
     constructor(usersService: UsersService, websitesService: WebsitesService, teamsService: TeamsService);
     findAll(page?: number, pageSize?: number, search?: string, orderBy?: string, sortDescending?: boolean, user?: any): Promise<{
-        data: import("../../entities").User[];
+        data: any[];
         count: number;
         page: number;
         pageSize: number;
