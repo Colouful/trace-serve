@@ -61,6 +61,18 @@ export class PixelsService {
     return pixel;
   }
 
+  async findBySlug(slug: string) {
+    const pixel = await this.pixelRepository.findOne({
+      where: { slug, deletedAt: null },
+    });
+
+    if (!pixel) {
+      throw new NotFoundException('Pixel not found');
+    }
+
+    return pixel;
+  }
+
   async create(createPixelDto: CreatePixelDto, userId: string) {
     const pixel = this.pixelRepository.create({
       id: createPixelDto.id || uuid(),

@@ -20,8 +20,9 @@ exports.JWT_IGNORE_LIST = [
     '/api/heartbeat',
     '/api/send',
     '/api/share/:shareId',
-    '/api/realtime/:websiteId',
     '/api/scripts/telemetry',
     '/api/script.js',
+    '/api/links/q/:slug',
+    '/api/pixels/p/:slug',
 ];
 //# sourceMappingURL=ApiWriteList.js.map

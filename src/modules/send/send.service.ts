@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { Request } from 'express';
 import { startOfHour, startOfMonth } from '../../common/utils/date-fns.util';
 import { Website } from '../../entities/website.entity';
 import { Link } from '../../entities/link.entity';
@@ -45,7 +46,7 @@ export class SendService {
     private configService: ConfigService,
   ) {}
 
-  async sendEvent(sendEventDto: SendEventDto, request: Request) {
+  async sendEvent(sendEventDto: SendEventDto, request: Request | any) {
     const { type, payload } = sendEventDto;
     const {
       website: websiteId,

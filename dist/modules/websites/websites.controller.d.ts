@@ -114,12 +114,13 @@ export declare class WebsitesController {
         values: number;
     }>;
     getEventDataProperties(websiteId: string, startAt: number, endAt: number, user?: any): Promise<{
-        property: any;
-        count: number;
+        eventName: any;
+        propertyName: any;
+        total: number;
     }[]>;
     getEventDataValues(websiteId: string, startAt: number, endAt: number, propertyName: string, event?: string, user?: any): Promise<{
         value: any;
-        count: number;
+        total: number;
     }[]>;
     getEventDataFields(websiteId: string, startAt: number, endAt: number, user?: any): Promise<{
         field: any;

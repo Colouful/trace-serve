@@ -1,3 +1,4 @@
+import { Request } from 'express';
 import { SendService } from './send.service';
 import { SendEventDto } from './dto/send-event.dto';
 export declare class SendController {

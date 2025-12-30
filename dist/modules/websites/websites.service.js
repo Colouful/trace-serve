@@ -237,6 +237,9 @@ let WebsitesService = class WebsitesService {
         });
     }
     async canViewWebsite(user, websiteId, shareToken) {
+        if (!user || !user.userId) {
+            return false;
+        }
         return this.permissionsService.canViewWebsite({ id: user.userId, role: user.role, isAdmin: user.isAdmin }, websiteId, shareToken);
     }
     async canViewAllWebsites(user) {

@@ -64,12 +64,13 @@ export declare class WebsitesAnalyticsService {
         values: number;
     }>;
     getEventDataProperties(websiteId: string, startDate: Date, endDate: Date): Promise<{
-        property: any;
-        count: number;
+        eventName: any;
+        propertyName: any;
+        total: number;
     }[]>;
     getEventDataValues(websiteId: string, propertyName: string, startDate: Date, endDate: Date, eventName?: string): Promise<{
         value: any;
-        count: number;
+        total: number;
     }[]>;
     getEventStats(websiteId: string, startDate: Date, endDate: Date, unit?: string): Promise<{
         x: any;

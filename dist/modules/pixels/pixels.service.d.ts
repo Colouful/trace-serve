@@ -15,6 +15,7 @@ export declare class PixelsService {
         search: string;
     }>;
     findOne(pixelId: string): Promise<Pixel>;
+    findBySlug(slug: string): Promise<Pixel>;
     create(createPixelDto: CreatePixelDto, userId: string): Promise<Pixel>;
     update(pixelId: string, updatePixelDto: UpdatePixelDto): Promise<Pixel>;
     delete(pixelId: string): Promise<void>;

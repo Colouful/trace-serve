@@ -21,10 +21,44 @@ const update_link_dto_1 = require("./dto/update-link.dto");
 const jwt_guard_1 = require("../../core/guard/jwt.guard");
 const current_user_decorator_1 = require("../../common/decorators/current-user.decorator");
 const websites_service_1 = require("../websites/websites.service");
+const send_service_1 = require("../send/send.service");
+const public_decorator_1 = require("../../common/public.decorator");
 let LinksController = class LinksController {
-    constructor(linksService, websitesService) {
+    constructor(linksService, websitesService, sendService) {
         this.linksService = linksService;
         this.websitesService = websitesService;
+        this.sendService = sendService;
+    }
+    async redirect(slug, request, res) {
+        try {
+            const link = await this.linksService.findBySlug(slug);
+            try {
+                const protocol = request.protocol || 'http';
+                const host = request.get('host') || '';
+                const fullUrl = `${protocol}://${host}${request.originalUrl || request.url}`;
+                const payload = {
+                    type: 'event',
+                    payload: {
+                        link: link.id,
+                        url: fullUrl,
+                        referrer: request.headers.referer || request.headers.referrer || null,
+                        userAgent: request.headers['user-agent'] || null,
+                        ip: request.headers['x-forwarded-for']?.split(',')[0]?.trim() || request.ip || null,
+                    },
+                };
+                await this.sendService.sendEvent(payload, request);
+            }
+            catch (error) {
+                console.error('Failed to log link click event:', error);
+            }
+            return res.redirect(302, link.url);
+        }
+        catch (error) {
+            if (error instanceof common_1.NotFoundException) {
+                throw error;
+            }
+            throw error;
+        }
     }
     async findAll(page, pageSize, search, user) {
         return this.linksService.findAll(user.userId, page ? Number(page) : 1, pageSize ? Number(pageSize) : 20, search);
@@ -58,6 +92,17 @@ let LinksController = class LinksController {
     }
 };
 exports.LinksController = LinksController;
+__decorate([
+    (0, swagger_1.ApiOperation)({ summary: '链接重定向（公开接口）' }),
+    (0, public_decorator_1.Public)(),
+    (0, common_1.Get)('q/:slug'),
+    __param(0, (0, common_1.Param)('slug')),
+    __param(1, (0, common_1.Req)()),
+    __param(2, (0, common_1.Res)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object, Object]),
+    __metadata("design:returntype", Promise)
+], LinksController.prototype, "redirect", null);
 __decorate([
     (0, swagger_1.ApiOperation)({ summary: '获取链接列表' }),
     (0, common_1.Get)(),
@@ -115,6 +160,7 @@ exports.LinksController = LinksController = __decorate([
     (0, common_1.UseGuards)(jwt_guard_1.JwtAuthGuard),
     (0, swagger_1.ApiBearerAuth)(),
     __metadata("design:paramtypes", [links_service_1.LinksService,
-        websites_service_1.WebsitesService])
+        websites_service_1.WebsitesService,
+        send_service_1.SendService])
 ], LinksController);
 //# sourceMappingURL=links.controller.js.map

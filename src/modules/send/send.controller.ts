@@ -1,5 +1,6 @@
-import { Controller, Post, Get, Body, Request, UseGuards } from '@nestjs/common';
+import { Controller, Post, Get, Body, Req, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { Request } from 'express';
 import { SendService } from './send.service';
 import { SendEventDto } from './dto/send-event.dto';
 
@@ -10,7 +11,7 @@ export class SendController {
 
   @ApiOperation({ summary: '数据上报接口' })
   @Post()
-  async send(@Body() sendEventDto: SendEventDto, @Request() request: Request) {
+  async send(@Body() sendEventDto: SendEventDto, @Req() request: Request) {
     return this.sendService.sendEvent(sendEventDto, request);
   }
 }

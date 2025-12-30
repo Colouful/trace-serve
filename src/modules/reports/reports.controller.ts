@@ -216,11 +216,16 @@ export class ReportsController {
       throw new ForbiddenException();
     }
 
-    return this.reportsService.getRetention(
+    console.log('Retention request:', JSON.stringify(reportDto, null, 2));
+
+    const result = await this.reportsService.getRetention(
       reportDto.websiteId,
       reportDto.parameters,
       reportDto.filters || {},
     );
+
+    console.log('Retention response:', JSON.stringify(result, null, 2));
+    return result;
   }
 }
 

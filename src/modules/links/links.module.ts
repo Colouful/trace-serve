@@ -5,11 +5,13 @@ import { LinksService } from './links.service';
 import { Link } from '../../entities/link.entity';
 import { TeamUser } from '../../entities/team-user.entity';
 import { WebsitesModule } from '../websites/websites.module';
+import { SendModule } from '../send/send.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Link, TeamUser]),
     WebsitesModule,
+    SendModule,
   ],
   controllers: [LinksController],
   providers: [LinksService],

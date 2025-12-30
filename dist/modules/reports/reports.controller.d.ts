@@ -48,5 +48,5 @@ export declare class ReportsController {
         country: any[];
     }>;
     getUtm(reportDto: BreakdownRequestDto, user?: any): Promise<Record<string, any[]>>;
-    getRetention(reportDto: BreakdownRequestDto, user?: any): Promise<any[]>;
+    getRetention(reportDto: BreakdownRequestDto, user?: any): Promise<any>;
 }

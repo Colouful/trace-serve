@@ -30,7 +30,7 @@ __decorate([
     (0, swagger_1.ApiOperation)({ summary: '数据上报接口' }),
     (0, common_1.Post)(),
     __param(0, (0, common_1.Body)()),
-    __param(1, (0, common_1.Request)()),
+    __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [send_event_dto_1.SendEventDto, Object]),
     __metadata("design:returntype", Promise)

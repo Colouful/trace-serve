@@ -288,6 +288,10 @@ export class WebsitesService {
   }
 
   async canViewWebsite(user: any, websiteId: string, shareToken?: { websiteId: string }): Promise<boolean> {
+    // 如果 user 为空或没有 userId，则无法查看网站
+    if (!user || !user.userId) {
+      return false;
+    }
     return this.permissionsService.canViewWebsite(
       { id: user.userId, role: user.role, isAdmin: user.isAdmin },
       websiteId,

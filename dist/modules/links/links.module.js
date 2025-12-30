@@ -14,6 +14,7 @@ const links_service_1 = require("./links.service");
 const link_entity_1 = require("../../entities/link.entity");
 const team_user_entity_1 = require("../../entities/team-user.entity");
 const websites_module_1 = require("../websites/websites.module");
+const send_module_1 = require("../send/send.module");
 let LinksModule = class LinksModule {
 };
 exports.LinksModule = LinksModule;
@@ -22,6 +23,7 @@ exports.LinksModule = LinksModule = __decorate([
         imports: [
             typeorm_1.TypeOrmModule.forFeature([link_entity_1.Link, team_user_entity_1.TeamUser]),
             websites_module_1.WebsitesModule,
+            send_module_1.SendModule,
         ],
         controllers: [links_controller_1.LinksController],
         providers: [links_service_1.LinksService],

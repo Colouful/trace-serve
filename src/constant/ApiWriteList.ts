@@ -23,8 +23,9 @@ export const JWT_IGNORE_LIST: Array<string> = [
   '/api/config', // 配置接口
   '/api/heartbeat', // 心跳接口
   '/api/send', // 数据上报接口
-  '/api/share/:shareId', // 分享接口
-  '/api/realtime/:websiteId', // 实时数据接口
+  '/api/share/:shareId', // 分享接口（通过 shareToken 验证）
   '/api/scripts/telemetry', // Telemetry脚本接口
   '/api/script.js', // 追踪脚本接口
+  '/api/links/q/:slug', // 链接重定向接口（公开）
+  '/api/pixels/p/:slug', // 像素追踪接口（公开）
 ];

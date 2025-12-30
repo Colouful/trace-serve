@@ -7,18 +7,27 @@ import {
   ExecutionContext,
   UnauthorizedException,
   Logger,
+  Injectable,
+  Inject,
+  Optional,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
+import { Reflector } from '@nestjs/core';
 import * as jwt from 'jsonwebtoken';
 import * as ApiWriteList from '../../constant/ApiWriteList';
+import { IS_PUBLIC_KEY } from '../../common/public.decorator';
 
+@Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {
   private readonly logger = new Logger(JwtAuthGuard.name);
   public requestUrl = '';
   private request: any = null;
+  private reflector: Reflector;
 
-  constructor() {
+  constructor(@Optional() @Inject(Reflector) reflector?: Reflector) {
     super();
+    // Reflector 是 NestJS 核心提供的，如果没有注入则创建一个实例
+    this.reflector = reflector || new Reflector();
   }
 
   getRequest(context: ExecutionContext) {
@@ -64,7 +73,33 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     return request;
   }
 
-  handleRequest<User>(err, user: User, info: any): User {
+  canActivate(context: ExecutionContext): boolean | Promise<boolean> {
+    // 检查是否有 @Public() 装饰器
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+
+    if (isPublic) {
+      return true;
+    }
+
+    return super.canActivate(context) as boolean | Promise<boolean>;
+  }
+
+  handleRequest<User>(err, user: User, info: any, context?: ExecutionContext): User {
+    // 检查是否有 @Public() 装饰器
+    if (context) {
+      const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
+
+      if (isPublic) {
+        return {} as User;
+      }
+    }
+
     // 判断：当前接口是否需要跳过全局JWT鉴权守卫
     // 为了放置接口后面带url参数，我们处理一下，根据?分割，拿到第一个
     const url = this.requestUrl.split('?')[0];

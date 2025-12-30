@@ -55,6 +55,15 @@ let PixelsService = class PixelsService {
         }
         return pixel;
     }
+    async findBySlug(slug) {
+        const pixel = await this.pixelRepository.findOne({
+            where: { slug, deletedAt: null },
+        });
+        if (!pixel) {
+            throw new common_1.NotFoundException('Pixel not found');
+        }
+        return pixel;
+    }
     async create(createPixelDto, userId) {
         const pixel = this.pixelRepository.create({
             id: createPixelDto.id || (0, uuid_util_1.uuid)(),

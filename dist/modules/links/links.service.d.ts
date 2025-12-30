@@ -15,6 +15,7 @@ export declare class LinksService {
         search: string;
     }>;
     findOne(linkId: string): Promise<Link>;
+    findBySlug(slug: string): Promise<Link>;
     create(createLinkDto: CreateLinkDto, userId: string): Promise<Link>;
     update(linkId: string, updateLinkDto: UpdateLinkDto): Promise<Link>;
     delete(linkId: string): Promise<void>;

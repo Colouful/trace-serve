@@ -912,20 +912,33 @@ export class WebsitesAnalyticsService {
   ) {
     const results = await this.eventDataRepository
       .createQueryBuilder('eventData')
-      .select('eventData.data_key', 'property')
-      .addSelect('COUNT(DISTINCT eventData.website_event_id)', 'count')
+      .leftJoin(
+        'website_event',
+        'event',
+        'event.event_id = eventData.website_event_id AND event.website_id = eventData.website_id',
+      )
+      .select('event.event_name', 'eventName')
+      .addSelect('eventData.data_key', 'propertyName')
+      .addSelect('COUNT(*)', 'total')
       .where('eventData.website_id = :websiteId', { websiteId })
       .andWhere('eventData.created_at BETWEEN :startDate AND :endDate', {
         startDate,
         endDate,
       })
-      .groupBy('eventData.data_key')
-      .orderBy('count', 'DESC')
+      .andWhere('(event.created_at IS NULL OR event.created_at BETWEEN :startDate AND :endDate)', {
+        startDate,
+        endDate,
+      })
+      .groupBy('event.event_name')
+      .addGroupBy('eventData.data_key')
+      .orderBy('total', 'DESC')
+      .limit(500)
       .getRawMany();
 
     return results.map((r: any) => ({
-      property: r.property,
-      count: Number(r.count),
+      eventName: r.eventName || '',
+      propertyName: r.propertyName,
+      total: Number(r.total) || 0,
     }));
   }
 
@@ -959,12 +972,12 @@ export class WebsitesAnalyticsService {
     const results = await queryBuilder
       .groupBy('eventData.string_value')
       .orderBy('count', 'DESC')
-      .limit(10)
+      .limit(100)
       .getRawMany();
 
     return results.map((r: any) => ({
       value: r.value,
-      count: Number(r.count),
+      total: Number(r.count) || 0,
     }));
   }
 

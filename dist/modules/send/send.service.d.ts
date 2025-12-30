@@ -1,6 +1,7 @@
 import { Repository, DataSource } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { Request } from 'express';
 import { Website } from '../../entities/website.entity';
 import { Link } from '../../entities/link.entity';
 import { Pixel } from '../../entities/pixel.entity';
@@ -23,7 +24,7 @@ export declare class SendService {
     private jwtService;
     private configService;
     constructor(websiteRepository: Repository<Website>, linkRepository: Repository<Link>, pixelRepository: Repository<Pixel>, sessionRepository: Repository<Session>, websiteEventRepository: Repository<WebsiteEvent>, eventDataRepository: Repository<EventData>, sessionDataRepository: Repository<SessionData>, revenueRepository: Repository<Revenue>, dataSource: DataSource, jwtService: JwtService, configService: ConfigService);
-    sendEvent(sendEventDto: SendEventDto, request: Request): Promise<{
+    sendEvent(sendEventDto: SendEventDto, request: Request | any): Promise<{
         cache: string;
         sessionId: string;
         visitId: string;

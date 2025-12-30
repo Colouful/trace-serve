@@ -5,11 +5,13 @@ import { PixelsService } from './pixels.service';
 import { Pixel } from '../../entities/pixel.entity';
 import { TeamUser } from '../../entities/team-user.entity';
 import { WebsitesModule } from '../websites/websites.module';
+import { SendModule } from '../send/send.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Pixel, TeamUser]),
     WebsitesModule,
+    SendModule,
   ],
   controllers: [PixelsController],
   providers: [PixelsService],

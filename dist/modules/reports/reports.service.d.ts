@@ -50,5 +50,5 @@ export declare class ReportsService {
         country: any[];
     }>;
     getUtm(websiteId: string, parameters: BreakdownParametersDto, filters?: Record<string, any>): Promise<Record<string, any[]>>;
-    getRetention(websiteId: string, parameters: BreakdownParametersDto, filters?: Record<string, any>): Promise<any[]>;
+    getRetention(websiteId: string, parameters: BreakdownParametersDto, filters?: Record<string, any>): Promise<any>;
 }

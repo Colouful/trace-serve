@@ -14,6 +14,7 @@ const pixels_service_1 = require("./pixels.service");
 const pixel_entity_1 = require("../../entities/pixel.entity");
 const team_user_entity_1 = require("../../entities/team-user.entity");
 const websites_module_1 = require("../websites/websites.module");
+const send_module_1 = require("../send/send.module");
 let PixelsModule = class PixelsModule {
 };
 exports.PixelsModule = PixelsModule;
@@ -22,6 +23,7 @@ exports.PixelsModule = PixelsModule = __decorate([
         imports: [
             typeorm_1.TypeOrmModule.forFeature([pixel_entity_1.Pixel, team_user_entity_1.TeamUser]),
             websites_module_1.WebsitesModule,
+            send_module_1.SendModule,
         ],
         controllers: [pixels_controller_1.PixelsController],
         providers: [pixels_service_1.PixelsService],

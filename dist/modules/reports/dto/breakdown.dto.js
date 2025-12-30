@@ -23,10 +23,15 @@ __decorate([
     __metadata("design:type", Date)
 ], BreakdownParametersDto.prototype, "endDate", void 0);
 __decorate([
+    (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsArray)(),
     (0, class_validator_1.IsString)({ each: true }),
     __metadata("design:type", Array)
 ], BreakdownParametersDto.prototype, "fields", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", String)
+], BreakdownParametersDto.prototype, "timezone", void 0);
 class BreakdownRequestDto {
 }
 exports.BreakdownRequestDto = BreakdownRequestDto;

@@ -62,6 +62,18 @@ export class LinksService {
     return link;
   }
 
+  async findBySlug(slug: string) {
+    const link = await this.linkRepository.findOne({
+      where: { slug, deletedAt: null },
+    });
+
+    if (!link) {
+      throw new NotFoundException('Link not found');
+    }
+
+    return link;
+  }
+
   async create(createLinkDto: CreateLinkDto, userId: string) {
     const link = this.linkRepository.create({
       id: createLinkDto.id || uuid(),

@@ -7,9 +7,13 @@ export class BreakdownParametersDto {
   @IsOptional()
   endDate?: Date;
 
+  @IsOptional()
   @IsArray()
   @IsString({ each: true })
-  fields: string[];
+  fields?: string[];
+
+  @IsOptional()
+  timezone?: string;
 }
 
 export class BreakdownRequestDto {

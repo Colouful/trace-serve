@@ -21,10 +21,48 @@ const update_pixel_dto_1 = require("./dto/update-pixel.dto");
 const jwt_guard_1 = require("../../core/guard/jwt.guard");
 const current_user_decorator_1 = require("../../common/decorators/current-user.decorator");
 const websites_service_1 = require("../websites/websites.service");
+const send_service_1 = require("../send/send.service");
+const public_decorator_1 = require("../../common/public.decorator");
 let PixelsController = class PixelsController {
-    constructor(pixelsService, websitesService) {
+    constructor(pixelsService, websitesService, sendService) {
         this.pixelsService = pixelsService;
         this.websitesService = websitesService;
+        this.sendService = sendService;
+    }
+    async track(slug, request, res) {
+        try {
+            const pixel = await this.pixelsService.findBySlug(slug);
+            try {
+                const fullUrl = `${request.protocol}://${request.get('host')}${request.originalUrl}`;
+                const payload = {
+                    type: 'event',
+                    payload: {
+                        pixel: pixel.id,
+                        url: fullUrl,
+                        referrer: request.headers.referer || null,
+                        userAgent: request.headers['user-agent'] || '',
+                        ip: request.headers['x-forwarded-for']?.split(',')[0]?.trim() || '',
+                    },
+                };
+                await this.sendService.sendEvent(payload, request);
+            }
+            catch (error) {
+                console.error('Failed to log pixel event:', error);
+            }
+            const image = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64');
+            res.setHeader('Content-Type', 'image/gif');
+            res.setHeader('Content-Length', image.length.toString());
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+            res.setHeader('Pragma', 'no-cache');
+            res.setHeader('Expires', '0');
+            return res.send(image);
+        }
+        catch (error) {
+            if (error instanceof common_1.NotFoundException) {
+                throw error;
+            }
+            throw error;
+        }
     }
     async findAll(page, pageSize, search, user) {
         return this.pixelsService.findAll(user.userId, page ? Number(page) : 1, pageSize ? Number(pageSize) : 20, search);
@@ -58,6 +96,17 @@ let PixelsController = class PixelsController {
     }
 };
 exports.PixelsController = PixelsController;
+__decorate([
+    (0, swagger_1.ApiOperation)({ summary: '像素追踪（公开接口）' }),
+    (0, public_decorator_1.Public)(),
+    (0, common_1.Get)('p/:slug'),
+    __param(0, (0, common_1.Param)('slug')),
+    __param(1, (0, common_1.Req)()),
+    __param(2, (0, common_1.Res)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object, Object]),
+    __metadata("design:returntype", Promise)
+], PixelsController.prototype, "track", null);
 __decorate([
     (0, swagger_1.ApiOperation)({ summary: '获取像素列表' }),
     (0, common_1.Get)(),
@@ -115,6 +164,7 @@ exports.PixelsController = PixelsController = __decorate([
     (0, common_1.UseGuards)(jwt_guard_1.JwtAuthGuard),
     (0, swagger_1.ApiBearerAuth)(),
     __metadata("design:paramtypes", [pixels_service_1.PixelsService,
-        websites_service_1.WebsitesService])
+        websites_service_1.WebsitesService,
+        send_service_1.SendService])
 ], PixelsController);
 //# sourceMappingURL=pixels.controller.js.map

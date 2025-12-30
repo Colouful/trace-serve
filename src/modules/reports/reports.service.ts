@@ -810,8 +810,228 @@ export class ReportsService {
     parameters: BreakdownParametersDto,
     filters: Record<string, any> = {},
   ) {
-    // TODO: 实现 retention 报告逻辑
-    return [];
+    let { startDate, endDate } = parameters;
+
+    // 处理日期格式：如果是字符串或数字（时间戳），转换为 Date 对象
+    if (startDate && typeof startDate === 'string') {
+      startDate = new Date(startDate);
+    } else if (startDate && typeof startDate === 'number') {
+      startDate = new Date(startDate);
+    }
+
+    if (endDate && typeof endDate === 'string') {
+      endDate = new Date(endDate);
+    } else if (endDate && typeof endDate === 'number') {
+      endDate = new Date(endDate);
+    }
+
+    if (!startDate || !endDate || isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
+      console.error('Invalid date range:', { startDate, endDate });
+      return [];
+    }
+
+    console.log('Processing retention query:', {
+      websiteId,
+      startDate: startDate.toISOString(),
+      endDate: endDate.toISOString(),
+      filters,
+    });
+
+    // 构建过滤条件
+    let filterConditions = '';
+    const filterParams: any[] = [];
+
+    if (filters.path) {
+      filterConditions += ' AND website_event.url_path LIKE ?';
+      filterParams.push(`%${filters.path}%`);
+    }
+    if (filters.referrer) {
+      filterConditions += ' AND website_event.referrer_domain LIKE ?';
+      filterParams.push(`%${filters.referrer}%`);
+    }
+    if (filters.title) {
+      filterConditions += ' AND website_event.page_title LIKE ?';
+      filterParams.push(`%${filters.title}%`);
+    }
+    if (filters.country) {
+      filterConditions += ' AND session.country = ?';
+      filterParams.push(filters.country);
+    }
+    if (filters.browser) {
+      filterConditions += ' AND session.browser = ?';
+      filterParams.push(filters.browser);
+    }
+    if (filters.os) {
+      filterConditions += ' AND session.os = ?';
+      filterParams.push(filters.os);
+    }
+    if (filters.device) {
+      filterConditions += ' AND session.device = ?';
+      filterParams.push(filters.device);
+    }
+
+    // 是否需要 join session
+    const needJoinSession = filters.country || filters.browser || filters.os || filters.device;
+    const joinSessionClause = needJoinSession
+      ? 'LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
+      : '';
+
+    // 构建 cohort 查询（计算每个 session 的首次访问日期）
+    // 使用子查询替代 CTE，兼容 MySQL 5.7 及更早版本
+    const cohortQuery = `
+      SELECT
+        cs.cohort_date as date,
+        0 as day,
+        cs.visitors,
+        cs.visitors as returnVisitors,
+        100.0 as percentage
+      FROM (
+        SELECT 
+          cohort_date,
+          COUNT(DISTINCT session_id) as visitors
+        FROM (
+          SELECT
+            DATE(MIN(website_event.created_at)) as cohort_date,
+            website_event.session_id
+          FROM website_event
+          ${joinSessionClause}
+          WHERE website_event.website_id = ?
+            AND website_event.created_at BETWEEN ? AND ?
+            ${filterConditions}
+          GROUP BY website_event.session_id
+          HAVING DATE(MIN(website_event.created_at)) BETWEEN ? AND ?
+        ) AS cohort_items
+        GROUP BY cohort_date
+        ORDER BY cohort_date
+      ) AS cs
+      UNION ALL
+      SELECT
+        cd.cohort_date as date,
+        cd.day_number as day,
+        cs.visitors,
+        cd.returnVisitors,
+        CASE 
+          WHEN cs.visitors > 0 THEN ROUND((cd.returnVisitors * 100.0 / cs.visitors), 2)
+          ELSE 0
+        END as percentage
+      FROM (
+        SELECT
+          ua.cohort_date,
+          ua.day_number,
+          COUNT(DISTINCT ua.session_id) as returnVisitors
+        FROM (
+          SELECT DISTINCT
+            website_event.session_id,
+            DATE(website_event.created_at) as activity_date,
+            ci.cohort_date,
+            DATEDIFF(DATE(website_event.created_at), ci.cohort_date) as day_number
+          FROM website_event
+          JOIN (
+            SELECT
+              DATE(MIN(website_event.created_at)) as cohort_date,
+              website_event.session_id
+            FROM website_event
+            ${joinSessionClause}
+            WHERE website_event.website_id = ?
+              AND website_event.created_at BETWEEN ? AND ?
+              ${filterConditions}
+            GROUP BY website_event.session_id
+            HAVING DATE(MIN(website_event.created_at)) BETWEEN ? AND ?
+          ) AS ci ON website_event.session_id = ci.session_id
+          ${needJoinSession ? 'LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id' : ''}
+          WHERE website_event.website_id = ?
+            AND website_event.created_at BETWEEN ? AND ?
+            ${filterConditions}
+        ) AS ua
+        WHERE ua.day_number >= 0 AND ua.day_number <= 31
+        GROUP BY ua.cohort_date, ua.day_number
+      ) AS cd
+      JOIN (
+        SELECT 
+          cohort_date,
+          COUNT(DISTINCT session_id) as visitors
+        FROM (
+          SELECT
+            DATE(MIN(website_event.created_at)) as cohort_date,
+            website_event.session_id
+          FROM website_event
+          ${joinSessionClause}
+          WHERE website_event.website_id = ?
+            AND website_event.created_at BETWEEN ? AND ?
+            ${filterConditions}
+          GROUP BY website_event.session_id
+          HAVING DATE(MIN(website_event.created_at)) BETWEEN ? AND ?
+        ) AS cohort_items
+        GROUP BY cohort_date
+        ORDER BY cohort_date
+      ) AS cs ON cd.cohort_date = cs.cohort_date
+      WHERE cd.day_number > 0
+      ORDER BY date, day
+    `;
+
+    // 构建参数数组（由于子查询重复，需要重复参数）
+    const queryParams: any[] = [
+      // 第一个 cohort_items 子查询（用于 cohort_size）
+      websiteId,
+      startDate,
+      endDate,
+      ...filterParams,
+      startDate,
+      endDate,
+      // user_activities 中的 cohort_items 子查询
+      websiteId,
+      startDate,
+      endDate,
+      ...filterParams,
+      startDate,
+      endDate,
+      // user_activities 主查询
+      websiteId,
+      startDate,
+      endDate,
+      ...filterParams,
+      // cohort_date 中的 cohort_items 子查询（用于 JOIN）
+      websiteId,
+      startDate,
+      endDate,
+      ...filterParams,
+      startDate,
+      endDate,
+    ];
+
+    try {
+      const result = await this.dataSource.query(cohortQuery, queryParams);
+
+      console.log('Retention query result:', JSON.stringify(result, null, 2));
+      console.log('Query params:', queryParams);
+
+      const formattedResult = result.map((row: any) => {
+        // 处理日期格式
+        let dateStr = row.date;
+        if (dateStr instanceof Date) {
+          dateStr = dateStr.toISOString().split('T')[0];
+        } else if (typeof dateStr === 'string') {
+          // 如果已经是字符串，确保格式正确
+          dateStr = dateStr.split('T')[0];
+        }
+
+        return {
+          date: dateStr,
+          day: Number(row.day) || 0,
+          visitors: Number(row.visitors) || 0,
+          returnVisitors: Number(row.returnVisitors) || 0,
+          percentage: Number(row.percentage) || 0,
+        };
+      });
+
+      console.log('Formatted retention result:', JSON.stringify(formattedResult, null, 2));
+      return formattedResult;
+    } catch (error) {
+      console.error('Error executing retention query:', error);
+      console.error('Query:', cohortQuery);
+      console.error('Params:', queryParams);
+      return [];
+    }
   }
 }
 
