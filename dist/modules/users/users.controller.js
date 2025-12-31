@@ -60,14 +60,14 @@ let UsersController = class UsersController {
         return { message: 'User deleted successfully' };
     }
     async getUserWebsites(userId, page, pageSize, includeTeams, user) {
-        if (!user.isAdmin && user.userId !== userId) {
-            throw new common_1.ForbiddenException();
+        if (!(await this.usersService.canViewUser(user, userId))) {
+            throw new common_1.ForbiddenException('You do not have permission to view this user');
         }
         return this.websitesService.findAll(userId, page ? Number(page) : 1, pageSize ? Number(pageSize) : 20, undefined, 'name', includeTeams === true);
     }
     async getUserTeams(userId, page, pageSize, user) {
-        if (!user.isAdmin && user.userId !== userId) {
-            throw new common_1.ForbiddenException();
+        if (!(await this.usersService.canViewUser(user, userId))) {
+            throw new common_1.ForbiddenException('You do not have permission to view this user');
         }
         return this.teamsService.findAll(userId, page ? Number(page) : 1, pageSize ? Number(pageSize) : 20);
     }

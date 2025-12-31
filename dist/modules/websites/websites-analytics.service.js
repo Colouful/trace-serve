@@ -227,6 +227,16 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
         };
     }
     async getWebsiteSession(websiteId, sessionId) {
+        const sessionCheck = await this.sessionRepository.findOne({
+            where: {
+                id: sessionId,
+                websiteId: websiteId,
+            },
+            select: ['id'],
+        });
+        if (!sessionCheck) {
+            throw new common_1.NotFoundException('Session not found or access denied');
+        }
         const result = await this.websiteEventRepository
             .createQueryBuilder('event')
             .select([
@@ -581,6 +591,16 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
         }
     }
     async getSessionActivity(websiteId, sessionId, startDate, endDate) {
+        const sessionCheck = await this.sessionRepository.findOne({
+            where: {
+                id: sessionId,
+                websiteId: websiteId,
+            },
+            select: ['id'],
+        });
+        if (!sessionCheck) {
+            throw new common_1.NotFoundException('Session not found or access denied');
+        }
         const events = await this.websiteEventRepository
             .createQueryBuilder('event')
             .select([
@@ -622,6 +642,16 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
         return events;
     }
     async getSessionData(websiteId, sessionId) {
+        const sessionCheck = await this.sessionRepository.findOne({
+            where: {
+                id: sessionId,
+                websiteId: websiteId,
+            },
+            select: ['id'],
+        });
+        if (!sessionCheck) {
+            throw new common_1.NotFoundException('Session not found or access denied');
+        }
         const data = await this.sessionDataRepository
             .createQueryBuilder('sessionData')
             .select([
@@ -664,6 +694,16 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
         }));
     }
     async getEventData(websiteId, eventId) {
+        const eventCheck = await this.websiteEventRepository.findOne({
+            where: {
+                id: eventId,
+                websiteId: websiteId,
+            },
+            select: ['id'],
+        });
+        if (!eventCheck) {
+            throw new common_1.NotFoundException('Event not found or access denied');
+        }
         const data = await this.eventDataRepository
             .createQueryBuilder('eventData')
             .leftJoin('website_event', 'event', 'event.event_id = eventData.website_event_id')

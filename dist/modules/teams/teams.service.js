@@ -324,6 +324,47 @@ let TeamsService = TeamsService_1 = class TeamsService {
             search,
         };
     }
+    async isLastOwner(teamId) {
+        const ownerCount = await this.teamUserRepository.count({
+            where: { teamId, role: Roles_1.ROLES.TEAM_OWNER },
+        });
+        return ownerCount <= 1;
+    }
+    async getOwnerCount(teamId) {
+        return this.teamUserRepository.count({
+            where: { teamId, role: Roles_1.ROLES.TEAM_OWNER },
+        });
+    }
+    async safeUpdateTeamUserRole(teamId, userId, newRole, operatorId, operatorIsAdmin) {
+        const targetUser = await this.getTeamUser(teamId, userId);
+        if (!targetUser) {
+            throw new common_1.NotFoundException('User not found in team');
+        }
+        const operatorUser = await this.getTeamUser(teamId, operatorId);
+        if (newRole === Roles_1.ROLES.TEAM_OWNER && targetUser.role !== Roles_1.ROLES.TEAM_OWNER) {
+            if (!operatorIsAdmin && operatorUser?.role !== Roles_1.ROLES.TEAM_OWNER) {
+                throw new common_1.ForbiddenException('Only team owner can assign owner role');
+            }
+        }
+        if (targetUser.role === Roles_1.ROLES.TEAM_OWNER && newRole !== Roles_1.ROLES.TEAM_OWNER) {
+            const ownerCount = await this.getOwnerCount(teamId);
+            if (ownerCount <= 1) {
+                throw new common_1.ForbiddenException('Cannot demote the last team owner');
+            }
+            if (!operatorIsAdmin &&
+                operatorUser?.role !== Roles_1.ROLES.TEAM_OWNER &&
+                operatorId !== userId) {
+                throw new common_1.ForbiddenException('You do not have permission to demote a team owner');
+            }
+        }
+        if (operatorId === userId &&
+            newRole === Roles_1.ROLES.TEAM_OWNER &&
+            targetUser.role !== Roles_1.ROLES.TEAM_OWNER &&
+            !operatorIsAdmin) {
+            throw new common_1.ForbiddenException('You cannot promote yourself to owner');
+        }
+        return this.updateTeamUser(targetUser.id, newRole);
+    }
 };
 exports.TeamsService = TeamsService;
 exports.TeamsService = TeamsService = TeamsService_1 = __decorate([

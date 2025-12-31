@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { WebsiteEvent } from '../../entities/website-event.entity';
@@ -284,6 +284,19 @@ export class WebsitesAnalyticsService {
   }
 
   async getWebsiteSession(websiteId: string, sessionId: string) {
+    // 先验证session存在且归属正确（防止越权访问）
+    const sessionCheck = await this.sessionRepository.findOne({
+      where: { 
+        id: sessionId,
+        websiteId: websiteId,
+      },
+      select: ['id'],
+    });
+
+    if (!sessionCheck) {
+      throw new NotFoundException('Session not found or access denied');
+    }
+
     const result = await this.websiteEventRepository
       .createQueryBuilder('event')
       .select([
@@ -756,6 +769,19 @@ export class WebsitesAnalyticsService {
     startDate: Date,
     endDate: Date,
   ) {
+    // 先验证session存在且归属正确（防止越权访问）
+    const sessionCheck = await this.sessionRepository.findOne({
+      where: { 
+        id: sessionId,
+        websiteId: websiteId,
+      },
+      select: ['id'],
+    });
+
+    if (!sessionCheck) {
+      throw new NotFoundException('Session not found or access denied');
+    }
+
     const events = await this.websiteEventRepository
       .createQueryBuilder('event')
       .select([
@@ -802,6 +828,19 @@ export class WebsitesAnalyticsService {
   }
 
   async getSessionData(websiteId: string, sessionId: string) {
+    // 先验证session存在且归属正确（防止越权访问）
+    const sessionCheck = await this.sessionRepository.findOne({
+      where: { 
+        id: sessionId,
+        websiteId: websiteId,
+      },
+      select: ['id'],
+    });
+
+    if (!sessionCheck) {
+      throw new NotFoundException('Session not found or access denied');
+    }
+
     const data = await this.sessionDataRepository
       .createQueryBuilder('sessionData')
       .select([
@@ -859,6 +898,19 @@ export class WebsitesAnalyticsService {
   }
 
   async getEventData(websiteId: string, eventId: string) {
+    // 先验证event存在且归属正确（防止越权访问）
+    const eventCheck = await this.websiteEventRepository.findOne({
+      where: { 
+        id: eventId,
+        websiteId: websiteId,
+      },
+      select: ['id'],
+    });
+
+    if (!eventCheck) {
+      throw new NotFoundException('Event not found or access denied');
+    }
+
     const data = await this.eventDataRepository
       .createQueryBuilder('eventData')
       .leftJoin(

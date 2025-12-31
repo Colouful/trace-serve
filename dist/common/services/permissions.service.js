@@ -194,6 +194,12 @@ let PermissionsService = class PermissionsService {
         return user.isAdmin;
     }
     async canViewUser(user, viewedUserId) {
+        if (!user || !user.id) {
+            return false;
+        }
+        if (!viewedUserId) {
+            return false;
+        }
         if (user.isAdmin) {
             return true;
         }

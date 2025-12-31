@@ -59,4 +59,7 @@ export declare class TeamsService {
         orderBy: string;
         search: string;
     }>;
+    isLastOwner(teamId: string): Promise<boolean>;
+    getOwnerCount(teamId: string): Promise<number>;
+    safeUpdateTeamUserRole(teamId: string, userId: string, newRole: string, operatorId: string, operatorIsAdmin: boolean): Promise<TeamUser>;
 }

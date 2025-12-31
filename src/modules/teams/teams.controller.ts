@@ -24,12 +24,14 @@ import { TeamsService } from './teams.service';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { JoinTeamDto } from './dto/join-team.dto';
-import { CreateTeamUserDto } from './dto/create-team-user.dto';
+import { CreateTeamUserDto, TeamRole } from './dto/create-team-user.dto';
 import { UpdateTeamUserDto } from './dto/update-team-user.dto';
 import { JwtAuthGuard } from '../../core/guard/jwt.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Link } from '../../entities/link.entity';
 import { Pixel } from '../../entities/pixel.entity';
+import { TeamUser } from '../../entities/team-user.entity';
+import { ROLES } from '../../constant/Roles';
 
 @ApiTags('团队管理')
 @Controller('teams')
@@ -42,6 +44,8 @@ export class TeamsController {
     private linkRepository: Repository<Link>,
     @InjectRepository(Pixel)
     private pixelRepository: Repository<Pixel>,
+    @InjectRepository(TeamUser)
+    private teamUserRepository: Repository<TeamUser>,
   ) {}
 
   @ApiOperation({ summary: '获取团队列表' })
@@ -161,19 +165,93 @@ export class TeamsController {
     @Body() updateTeamUserDto: UpdateTeamUserDto,
     @CurrentUser() user?: any,
   ) {
+    // 基础权限检查
     if (!(await this.teamsService.canUpdateTeam(user, teamId))) {
       throw new ForbiddenException(
-        'You must be the owner/manager of this team.',
+        'You do not have permission to update this team',
       );
     }
 
-    const teamUser = await this.teamsService.getTeamUser(teamId, userId);
-    if (!teamUser) {
-      throw new ForbiddenException('The User does not exists on this team.');
+    // 获取目标成员信息
+    const targetTeamUser = await this.teamsService.getTeamUser(teamId, userId);
+    if (!targetTeamUser) {
+      throw new ForbiddenException('The user does not exist on this team');
     }
 
+    // 获取当前用户的团队角色
+    const currentUserTeamUser = await this.teamsService.getTeamUser(
+      teamId,
+      user.userId,
+    );
+
+    // 防止非owner将用户提升为owner
+    if (updateTeamUserDto.role === TeamRole.TEAM_OWNER) {
+      // 只有管理员或当前owner可以分配owner角色
+      if (!user.isAdmin && currentUserTeamUser?.role !== ROLES.TEAM_OWNER) {
+        throw new ForbiddenException('Only team owner can assign owner role');
+      }
+    }
+
+    // 防止降级owner（除unless是管理员、自己降级、或有其他owner）
+    if (
+      targetTeamUser.role === ROLES.TEAM_OWNER &&
+      updateTeamUserDto.role !== TeamRole.TEAM_OWNER
+    ) {
+      // 管理员可以降级
+      if (user.isAdmin) {
+        // 管理员操作，需要确保不是最后一个owner
+        const ownerCount = await this.teamUserRepository.count({
+          where: { teamId, role: ROLES.TEAM_OWNER },
+        });
+
+        if (ownerCount <= 1) {
+          throw new ForbiddenException('Cannot demote the last team owner');
+        }
+      }
+      // 用户降级自己
+      else if (user.userId === userId) {
+        // 允许owner降级自己，但要确保不是最后一个owner
+        const ownerCount = await this.teamUserRepository.count({
+          where: { teamId, role: ROLES.TEAM_OWNER },
+        });
+
+        if (ownerCount <= 1) {
+          throw new ForbiddenException(
+            'Cannot demote yourself as you are the last team owner',
+          );
+        }
+      }
+      // 其他owner降级另一个owner
+      else if (currentUserTeamUser?.role === ROLES.TEAM_OWNER) {
+        // 允许，但要确保不是最后一个owner
+        const ownerCount = await this.teamUserRepository.count({
+          where: { teamId, role: ROLES.TEAM_OWNER },
+        });
+
+        if (ownerCount <= 1) {
+          throw new ForbiddenException('Cannot demote the last team owner');
+        }
+      }
+      // 非owner试图降级owner
+      else {
+        throw new ForbiddenException(
+          'You do not have permission to demote a team owner',
+        );
+      }
+    }
+
+    // 防止manager提升自己
+    if (
+      user.userId === userId &&
+      updateTeamUserDto.role === TeamRole.TEAM_OWNER &&
+      targetTeamUser.role !== ROLES.TEAM_OWNER
+    ) {
+      throw new ForbiddenException('You cannot promote yourself to owner');
+    }
+
+    // 执行更新
     return this.teamsService.updateTeamUser(
-      teamUser.id,
+      targetTeamUser.id,
       updateTeamUserDto.role,
     );
   }
@@ -187,8 +265,27 @@ export class TeamsController {
   ) {
     if (!(await this.teamsService.canDeleteTeamUser(user, teamId, userId))) {
       throw new ForbiddenException(
-        'You must be the owner/manager of this team.',
+        'You do not have permission to remove this member',
       );
+    }
+
+    // 获取目标成员信息
+    const targetTeamUser = await this.teamsService.getTeamUser(teamId, userId);
+    if (!targetTeamUser) {
+      throw new ForbiddenException('The user does not exist on this team');
+    }
+
+    // 防止删除最后一个owner
+    if (targetTeamUser.role === ROLES.TEAM_OWNER) {
+      const ownerCount = await this.teamUserRepository.count({
+        where: { teamId, role: ROLES.TEAM_OWNER },
+      });
+
+      if (ownerCount <= 1) {
+        throw new ForbiddenException(
+          'Cannot remove the last team owner. Please assign another owner first.',
+        );
+      }
     }
 
     await this.teamsService.removeTeamUser(teamId, userId);

@@ -6,11 +6,13 @@ import { CreateTeamUserDto } from './dto/create-team-user.dto';
 import { UpdateTeamUserDto } from './dto/update-team-user.dto';
 import { Link } from '../../entities/link.entity';
 import { Pixel } from '../../entities/pixel.entity';
+import { TeamUser } from '../../entities/team-user.entity';
 export declare class TeamsController {
     private readonly teamsService;
     private linkRepository;
     private pixelRepository;
-    constructor(teamsService: TeamsService, linkRepository: Repository<Link>, pixelRepository: Repository<Pixel>);
+    private teamUserRepository;
+    constructor(teamsService: TeamsService, linkRepository: Repository<Link>, pixelRepository: Repository<Pixel>, teamUserRepository: Repository<TeamUser>);
     findAll(page?: number, pageSize?: number, search?: string, orderBy?: string, sortDescending?: boolean, user?: any): Promise<{
         data: import("../../entities").Team[];
         count: number;
@@ -20,17 +22,17 @@ export declare class TeamsController {
         search: string;
     }>;
     create(createTeamDto: CreateTeamDto, user?: any): Promise<import("../../entities").Team>;
-    joinTeam(joinTeamDto: JoinTeamDto, user?: any): Promise<import("../../entities").TeamUser>;
+    joinTeam(joinTeamDto: JoinTeamDto, user?: any): Promise<TeamUser>;
     getTeamUsers(teamId: string, page?: number, pageSize?: number, search?: string, user?: any): Promise<{
-        data: import("../../entities").TeamUser[];
+        data: TeamUser[];
         count: number;
         page: number;
         pageSize: number;
         search: string;
     }>;
-    createTeamUser(teamId: string, createTeamUserDto: CreateTeamUserDto, user?: any): Promise<import("../../entities").TeamUser>;
-    getTeamUser(teamId: string, userId: string, user?: any): Promise<import("../../entities").TeamUser>;
-    updateTeamUser(teamId: string, userId: string, updateTeamUserDto: UpdateTeamUserDto, user?: any): Promise<import("../../entities").TeamUser>;
+    createTeamUser(teamId: string, createTeamUserDto: CreateTeamUserDto, user?: any): Promise<TeamUser>;
+    getTeamUser(teamId: string, userId: string, user?: any): Promise<TeamUser>;
+    updateTeamUser(teamId: string, userId: string, updateTeamUserDto: UpdateTeamUserDto, user?: any): Promise<TeamUser>;
     deleteTeamUser(teamId: string, userId: string, user?: any): Promise<{
         message: string;
     }>;

@@ -477,4 +477,89 @@ export class TeamsService {
       search,
     };
   }
+
+  /**
+   * 检查是否是最后一个owner
+   * @param teamId 团队ID
+   * @returns 是否是最后一个owner
+   */
+  async isLastOwner(teamId: string): Promise<boolean> {
+    const ownerCount = await this.teamUserRepository.count({
+      where: { teamId, role: ROLES.TEAM_OWNER },
+    });
+
+    return ownerCount <= 1;
+  }
+
+  /**
+   * 获取团队owner数量
+   * @param teamId 团队ID
+   * @returns owner数量
+   */
+  async getOwnerCount(teamId: string): Promise<number> {
+    return this.teamUserRepository.count({
+      where: { teamId, role: ROLES.TEAM_OWNER },
+    });
+  }
+
+  /**
+   * 安全更新团队成员角色（带验证）
+   * @param teamId 团队ID
+   * @param userId 用户ID
+   * @param newRole 新角色
+   * @param operatorId 操作者ID
+   * @param operatorIsAdmin 操作者是否是管理员
+   */
+  async safeUpdateTeamUserRole(
+    teamId: string,
+    userId: string,
+    newRole: string,
+    operatorId: string,
+    operatorIsAdmin: boolean,
+  ) {
+    const targetUser = await this.getTeamUser(teamId, userId);
+    if (!targetUser) {
+      throw new NotFoundException('User not found in team');
+    }
+
+    const operatorUser = await this.getTeamUser(teamId, operatorId);
+
+    // 角色提升检查
+    if (newRole === ROLES.TEAM_OWNER && targetUser.role !== ROLES.TEAM_OWNER) {
+      if (!operatorIsAdmin && operatorUser?.role !== ROLES.TEAM_OWNER) {
+        throw new ForbiddenException('Only team owner can assign owner role');
+      }
+    }
+
+    // 角色降级检查
+    if (targetUser.role === ROLES.TEAM_OWNER && newRole !== ROLES.TEAM_OWNER) {
+      const ownerCount = await this.getOwnerCount(teamId);
+      if (ownerCount <= 1) {
+        throw new ForbiddenException('Cannot demote the last team owner');
+      }
+
+      if (
+        !operatorIsAdmin &&
+        operatorUser?.role !== ROLES.TEAM_OWNER &&
+        operatorId !== userId
+      ) {
+        throw new ForbiddenException(
+          'You do not have permission to demote a team owner',
+        );
+      }
+    }
+
+    // 防止自我提升
+    if (
+      operatorId === userId &&
+      newRole === ROLES.TEAM_OWNER &&
+      targetUser.role !== ROLES.TEAM_OWNER &&
+      !operatorIsAdmin
+    ) {
+      throw new ForbiddenException('You cannot promote yourself to owner');
+    }
+
+    // 执行更新
+    return this.updateTeamUser(targetUser.id, newRole);
+  }
 }

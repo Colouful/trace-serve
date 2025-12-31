@@ -251,9 +251,21 @@ export class PermissionsService {
   }
 
   async canViewUser(user: AuthUser, viewedUserId: string): Promise<boolean> {
+    // 参数验证（防止undefined/null绕过）
+    if (!user || !user.id) {
+      return false;
+    }
+
+    if (!viewedUserId) {
+      return false;
+    }
+
+    // 管理员可以查看所有用户
     if (user.isAdmin) {
       return true;
     }
+
+    // 只能查看自己
     return user.id === viewedUserId;
   }
 

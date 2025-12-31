@@ -129,8 +129,9 @@ export class UsersController {
     @Query('includeTeams') includeTeams?: boolean,
     @CurrentUser() user?: any,
   ) {
-    if (!user.isAdmin && user.userId !== userId) {
-      throw new ForbiddenException();
+    // 使用统一的权限服务进行验证（防止越权访问）
+    if (!(await this.usersService.canViewUser(user, userId))) {
+      throw new ForbiddenException('You do not have permission to view this user');
     }
 
     return this.websitesService.findAll(
@@ -153,8 +154,9 @@ export class UsersController {
     @Query('pageSize') pageSize?: number,
     @CurrentUser() user?: any,
   ) {
-    if (!user.isAdmin && user.userId !== userId) {
-      throw new ForbiddenException();
+    // 使用统一的权限服务进行验证（防止越权访问）
+    if (!(await this.usersService.canViewUser(user, userId))) {
+      throw new ForbiddenException('You do not have permission to view this user');
     }
 
     return this.teamsService.findAll(

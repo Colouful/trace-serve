@@ -26,11 +26,14 @@ const jwt_guard_1 = require("../../core/guard/jwt.guard");
 const current_user_decorator_1 = require("../../common/decorators/current-user.decorator");
 const link_entity_1 = require("../../entities/link.entity");
 const pixel_entity_1 = require("../../entities/pixel.entity");
+const team_user_entity_1 = require("../../entities/team-user.entity");
+const Roles_1 = require("../../constant/Roles");
 let TeamsController = class TeamsController {
-    constructor(teamsService, linkRepository, pixelRepository) {
+    constructor(teamsService, linkRepository, pixelRepository, teamUserRepository) {
         this.teamsService = teamsService;
         this.linkRepository = linkRepository;
         this.pixelRepository = pixelRepository;
+        this.teamUserRepository = teamUserRepository;
     }
     async findAll(page, pageSize, search, orderBy, sortDescending, user) {
         return this.teamsService.findAll(user.userId, page ? Number(page) : 1, pageSize ? Number(pageSize) : 20, search, orderBy, sortDescending !== undefined ? sortDescending === true : false);
@@ -68,17 +71,70 @@ let TeamsController = class TeamsController {
     }
     async updateTeamUser(teamId, userId, updateTeamUserDto, user) {
         if (!(await this.teamsService.canUpdateTeam(user, teamId))) {
-            throw new common_1.ForbiddenException('You must be the owner/manager of this team.');
+            throw new common_1.ForbiddenException('You do not have permission to update this team');
         }
-        const teamUser = await this.teamsService.getTeamUser(teamId, userId);
-        if (!teamUser) {
-            throw new common_1.ForbiddenException('The User does not exists on this team.');
+        const targetTeamUser = await this.teamsService.getTeamUser(teamId, userId);
+        if (!targetTeamUser) {
+            throw new common_1.ForbiddenException('The user does not exist on this team');
         }
-        return this.teamsService.updateTeamUser(teamUser.id, updateTeamUserDto.role);
+        const currentUserTeamUser = await this.teamsService.getTeamUser(teamId, user.userId);
+        if (updateTeamUserDto.role === create_team_user_dto_1.TeamRole.TEAM_OWNER) {
+            if (!user.isAdmin && currentUserTeamUser?.role !== Roles_1.ROLES.TEAM_OWNER) {
+                throw new common_1.ForbiddenException('Only team owner can assign owner role');
+            }
+        }
+        if (targetTeamUser.role === Roles_1.ROLES.TEAM_OWNER &&
+            updateTeamUserDto.role !== create_team_user_dto_1.TeamRole.TEAM_OWNER) {
+            if (user.isAdmin) {
+                const ownerCount = await this.teamUserRepository.count({
+                    where: { teamId, role: Roles_1.ROLES.TEAM_OWNER },
+                });
+                if (ownerCount <= 1) {
+                    throw new common_1.ForbiddenException('Cannot demote the last team owner');
+                }
+            }
+            else if (user.userId === userId) {
+                const ownerCount = await this.teamUserRepository.count({
+                    where: { teamId, role: Roles_1.ROLES.TEAM_OWNER },
+                });
+                if (ownerCount <= 1) {
+                    throw new common_1.ForbiddenException('Cannot demote yourself as you are the last team owner');
+                }
+            }
+            else if (currentUserTeamUser?.role === Roles_1.ROLES.TEAM_OWNER) {
+                const ownerCount = await this.teamUserRepository.count({
+                    where: { teamId, role: Roles_1.ROLES.TEAM_OWNER },
+                });
+                if (ownerCount <= 1) {
+                    throw new common_1.ForbiddenException('Cannot demote the last team owner');
+                }
+            }
+            else {
+                throw new common_1.ForbiddenException('You do not have permission to demote a team owner');
+            }
+        }
+        if (user.userId === userId &&
+            updateTeamUserDto.role === create_team_user_dto_1.TeamRole.TEAM_OWNER &&
+            targetTeamUser.role !== Roles_1.ROLES.TEAM_OWNER) {
+            throw new common_1.ForbiddenException('You cannot promote yourself to owner');
+        }
+        return this.teamsService.updateTeamUser(targetTeamUser.id, updateTeamUserDto.role);
     }
     async deleteTeamUser(teamId, userId, user) {
         if (!(await this.teamsService.canDeleteTeamUser(user, teamId, userId))) {
-            throw new common_1.ForbiddenException('You must be the owner/manager of this team.');
+            throw new common_1.ForbiddenException('You do not have permission to remove this member');
+        }
+        const targetTeamUser = await this.teamsService.getTeamUser(teamId, userId);
+        if (!targetTeamUser) {
+            throw new common_1.ForbiddenException('The user does not exist on this team');
+        }
+        if (targetTeamUser.role === Roles_1.ROLES.TEAM_OWNER) {
+            const ownerCount = await this.teamUserRepository.count({
+                where: { teamId, role: Roles_1.ROLES.TEAM_OWNER },
+            });
+            if (ownerCount <= 1) {
+                throw new common_1.ForbiddenException('Cannot remove the last team owner. Please assign another owner first.');
+            }
         }
         await this.teamsService.removeTeamUser(teamId, userId);
         return { message: 'Team user removed successfully' };
@@ -298,7 +354,9 @@ exports.TeamsController = TeamsController = __decorate([
     (0, swagger_1.ApiBearerAuth)(),
     __param(1, (0, typeorm_1.InjectRepository)(link_entity_1.Link)),
     __param(2, (0, typeorm_1.InjectRepository)(pixel_entity_1.Pixel)),
+    __param(3, (0, typeorm_1.InjectRepository)(team_user_entity_1.TeamUser)),
     __metadata("design:paramtypes", [teams_service_1.TeamsService,
+        typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository])
 ], TeamsController);

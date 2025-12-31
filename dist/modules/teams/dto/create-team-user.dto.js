@@ -14,9 +14,10 @@ const class_validator_1 = require("class-validator");
 const swagger_1 = require("@nestjs/swagger");
 var TeamRole;
 (function (TeamRole) {
+    TeamRole["TEAM_OWNER"] = "team-owner";
+    TeamRole["TEAM_MANAGER"] = "team-manager";
     TeamRole["TEAM_MEMBER"] = "team-member";
     TeamRole["TEAM_VIEW_ONLY"] = "team-view-only";
-    TeamRole["TEAM_MANAGER"] = "team-manager";
 })(TeamRole || (exports.TeamRole = TeamRole = {}));
 class CreateTeamUserDto {
 }
