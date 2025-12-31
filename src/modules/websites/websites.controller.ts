@@ -776,23 +776,6 @@ export class WebsitesController {
     );
   }
 
-  @ApiOperation({ summary: '获取事件数据详情' })
-  @Get(':websiteId/event-data/:eventId')
-  async getEventData(
-    @Param('websiteId') websiteId: string,
-    @Param('eventId') eventId: string,
-    @CurrentUser() user?: any,
-  ) {
-    const shareToken = user?.shareToken;
-    if (
-      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
-    ) {
-      throw new ForbiddenException();
-    }
-
-    return this.websitesAnalyticsService.getEventData(websiteId, eventId);
-  }
-
   @ApiOperation({ summary: '获取事件数据统计' })
   @Get(':websiteId/event-data/stats')
   @ApiQuery({ name: 'startAt', required: true, type: Number })
@@ -905,6 +888,23 @@ export class WebsitesController {
       startDate,
       endDate,
     );
+  }
+
+  @ApiOperation({ summary: '获取事件数据详情' })
+  @Get(':websiteId/event-data/:eventId')
+  async getEventData(
+    @Param('websiteId') websiteId: string,
+    @Param('eventId') eventId: string,
+    @CurrentUser() user?: any,
+  ) {
+    const shareToken = user?.shareToken;
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
+      throw new ForbiddenException();
+    }
+
+    return this.websitesAnalyticsService.getEventData(websiteId, eventId);
   }
 
   @ApiOperation({ summary: '获取会话数据属性' })

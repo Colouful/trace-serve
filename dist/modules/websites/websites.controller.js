@@ -327,13 +327,6 @@ let WebsitesController = class WebsitesController {
         const endDate = new Date(endAt);
         return this.websitesAnalyticsService.getEventDataEvents(websiteId, startDate, endDate, event);
     }
-    async getEventData(websiteId, eventId, user) {
-        const shareToken = user?.shareToken;
-        if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
-            throw new common_1.ForbiddenException();
-        }
-        return this.websitesAnalyticsService.getEventData(websiteId, eventId);
-    }
     async getEventDataStats(websiteId, startAt, endAt, user) {
         const shareToken = user?.shareToken;
         if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
@@ -369,6 +362,13 @@ let WebsitesController = class WebsitesController {
         const startDate = new Date(startAt);
         const endDate = new Date(endAt);
         return this.websitesAnalyticsService.getEventDataFields(websiteId, startDate, endDate);
+    }
+    async getEventData(websiteId, eventId, user) {
+        const shareToken = user?.shareToken;
+        if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+            throw new common_1.ForbiddenException();
+        }
+        return this.websitesAnalyticsService.getEventData(websiteId, eventId);
     }
     async getSessionDataProperties(websiteId, user) {
         const shareToken = user?.shareToken;
@@ -729,16 +729,6 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], WebsitesController.prototype, "getEventDataEvents", null);
 __decorate([
-    (0, swagger_1.ApiOperation)({ summary: '获取事件数据详情' }),
-    (0, common_1.Get)(':websiteId/event-data/:eventId'),
-    __param(0, (0, common_1.Param)('websiteId')),
-    __param(1, (0, common_1.Param)('eventId')),
-    __param(2, (0, current_user_decorator_1.CurrentUser)()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, String, Object]),
-    __metadata("design:returntype", Promise)
-], WebsitesController.prototype, "getEventData", null);
-__decorate([
     (0, swagger_1.ApiOperation)({ summary: '获取事件数据统计' }),
     (0, common_1.Get)(':websiteId/event-data/stats'),
     (0, swagger_1.ApiQuery)({ name: 'startAt', required: true, type: Number }),
@@ -794,6 +784,16 @@ __decorate([
     __metadata("design:paramtypes", [String, Number, Number, Object]),
     __metadata("design:returntype", Promise)
 ], WebsitesController.prototype, "getEventDataFields", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({ summary: '获取事件数据详情' }),
+    (0, common_1.Get)(':websiteId/event-data/:eventId'),
+    __param(0, (0, common_1.Param)('websiteId')),
+    __param(1, (0, common_1.Param)('eventId')),
+    __param(2, (0, current_user_decorator_1.CurrentUser)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String, Object]),
+    __metadata("design:returntype", Promise)
+], WebsitesController.prototype, "getEventData", null);
 __decorate([
     (0, swagger_1.ApiOperation)({ summary: '获取会话数据属性' }),
     (0, common_1.Get)(':websiteId/session-data/properties'),

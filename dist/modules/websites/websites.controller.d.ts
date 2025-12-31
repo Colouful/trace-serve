@@ -107,7 +107,6 @@ export declare class WebsitesController {
         eventName: any;
         count: number;
     }[]>;
-    getEventData(websiteId: string, eventId: string, user?: any): Promise<any[]>;
     getEventDataStats(websiteId: string, startAt: number, endAt: number, user?: any): Promise<{
         events: number;
         properties: number;
@@ -127,6 +126,7 @@ export declare class WebsitesController {
         dataType: number;
         count: number;
     }[]>;
+    getEventData(websiteId: string, eventId: string, user?: any): Promise<any[]>;
     getSessionDataProperties(websiteId: string, user?: any): Promise<{
         property: any;
         count: number;
