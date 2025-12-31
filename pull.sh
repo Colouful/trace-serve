@@ -43,12 +43,28 @@ if [ $? -ne 0 ]; then
   exit 1
 fi
 
-# 如果没有冲突，执行 git push
-echo "执行 git push origin dev_main:main"
-git push origin dev_main:main
+# 如果没有冲突，先推送到 dev_main 分支
+echo "执行 git push origin dev_main"
+git push origin dev_main
 if [ $? -ne 0 ]; then
-  echo "错误: git push 失败"
+  echo "错误: git push dev_main 失败"
   exit 1
 fi
 
-echo "完成！"
+# 尝试推送到 main 分支（如果 main 分支受保护，这一步会失败但不影响整体流程）
+echo ""
+echo "尝试推送到 main 分支..."
+git push origin dev_main:main 2>&1
+PUSH_RESULT=$?
+if [ $PUSH_RESULT -ne 0 ]; then
+  echo ""
+  echo "⚠️  无法推送到 main 分支（main 分支受保护）"
+  echo "✅ dev_main 分支已成功推送"
+  echo "📝 请通过 GitLab 创建 Merge Request 将 dev_main 合并到 main"
+  echo ""
+  echo "脚本执行完成（dev_main 已推送）"
+  exit 0
+fi
+
+echo ""
+echo "✅ 完成！dev_main 和 main 分支都已成功推送"
