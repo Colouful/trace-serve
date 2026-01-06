@@ -60,20 +60,6 @@ export class SegmentsController {
     );
   }
 
-  @ApiOperation({ summary: '创建分段' })
-  @Post()
-  async create(
-    @Param('websiteId') websiteId: string,
-    @Body() createSegmentDto: CreateSegmentDto,
-    @CurrentUser() user?: any,
-  ) {
-    if (!(await this.websitesService.canUpdateWebsite(user, websiteId))) {
-      throw new ForbiddenException();
-    }
-
-    return this.segmentsService.create(createSegmentDto, websiteId);
-  }
-
   @ApiOperation({ summary: '获取单个分段' })
   @Get(':segmentId')
   async findOne(
@@ -86,6 +72,21 @@ export class SegmentsController {
     }
 
     return this.segmentsService.findOne(segmentId);
+  }
+
+  @ApiOperation({ summary: '更新分段（POST方法）' })
+  @Post(':segmentId')
+  async updatePost(
+    @Param('websiteId') websiteId: string,
+    @Param('segmentId') segmentId: string,
+    @Body() updateSegmentDto: UpdateSegmentDto,
+    @CurrentUser() user?: any,
+  ) {
+    if (!(await this.websitesService.canUpdateWebsite(user, websiteId))) {
+      throw new ForbiddenException();
+    }
+
+    return this.segmentsService.update(segmentId, updateSegmentDto);
   }
 
   @ApiOperation({ summary: '更新分段' })
@@ -101,6 +102,20 @@ export class SegmentsController {
     }
 
     return this.segmentsService.update(segmentId, updateSegmentDto);
+  }
+
+  @ApiOperation({ summary: '创建分段' })
+  @Post()
+  async create(
+    @Param('websiteId') websiteId: string,
+    @Body() createSegmentDto: CreateSegmentDto,
+    @CurrentUser() user?: any,
+  ) {
+    if (!(await this.websitesService.canUpdateWebsite(user, websiteId))) {
+      throw new ForbiddenException();
+    }
+
+    return this.segmentsService.create(createSegmentDto, websiteId);
   }
 
   @ApiOperation({ summary: '删除分段' })

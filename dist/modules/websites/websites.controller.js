@@ -269,6 +269,17 @@ let WebsitesController = class WebsitesController {
         }
         throw new common_1.ForbiddenException('Invalid metric type');
     }
+    async getExpandedMetrics(websiteId, type, startAt, endAt, unit, timezone, limit, offset, user) {
+        const shareToken = user?.shareToken;
+        if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
+            throw new common_1.ForbiddenException();
+        }
+        const startDate = startAt
+            ? new Date(startAt)
+            : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+        const endDate = endAt ? new Date(endAt) : new Date();
+        return this.websitesAnalyticsService.getExpandedMetrics(websiteId, type, startDate, endDate, unit || 'day', limit ? Number(limit) : 500, offset ? Number(offset) : 0);
+    }
     async getValues(websiteId, type, startAt, endAt, search, user) {
         const shareToken = user?.shareToken;
         if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
@@ -672,6 +683,29 @@ __decorate([
     __metadata("design:paramtypes", [String, String, Number, Number, Number, Number, String, String, String, String, String, String, String, String, Object]),
     __metadata("design:returntype", Promise)
 ], WebsitesController.prototype, "getMetrics", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({ summary: '获取展开的指标数据' }),
+    (0, common_1.Get)(':websiteId/metrics/expanded'),
+    (0, swagger_1.ApiQuery)({ name: 'type', required: true, type: String }),
+    (0, swagger_1.ApiQuery)({ name: 'startAt', required: false, type: Number }),
+    (0, swagger_1.ApiQuery)({ name: 'endAt', required: false, type: Number }),
+    (0, swagger_1.ApiQuery)({ name: 'unit', required: false, type: String }),
+    (0, swagger_1.ApiQuery)({ name: 'timezone', required: false, type: String }),
+    (0, swagger_1.ApiQuery)({ name: 'limit', required: false, type: Number }),
+    (0, swagger_1.ApiQuery)({ name: 'offset', required: false, type: Number }),
+    __param(0, (0, common_1.Param)('websiteId')),
+    __param(1, (0, common_1.Query)('type')),
+    __param(2, (0, common_1.Query)('startAt')),
+    __param(3, (0, common_1.Query)('endAt')),
+    __param(4, (0, common_1.Query)('unit')),
+    __param(5, (0, common_1.Query)('timezone')),
+    __param(6, (0, common_1.Query)('limit')),
+    __param(7, (0, common_1.Query)('offset')),
+    __param(8, (0, current_user_decorator_1.CurrentUser)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String, Number, Number, String, String, Number, Number, Object]),
+    __metadata("design:returntype", Promise)
+], WebsitesController.prototype, "getExpandedMetrics", null);
 __decorate([
     (0, swagger_1.ApiOperation)({ summary: '获取值列表' }),
     (0, common_1.Get)(':websiteId/values'),

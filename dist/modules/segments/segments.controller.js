@@ -32,23 +32,29 @@ let SegmentsController = class SegmentsController {
         }
         return this.segmentsService.findAll(websiteId, type, page ? Number(page) : 1, pageSize ? Number(pageSize) : 20, search);
     }
-    async create(websiteId, createSegmentDto, user) {
-        if (!(await this.websitesService.canUpdateWebsite(user, websiteId))) {
-            throw new common_1.ForbiddenException();
-        }
-        return this.segmentsService.create(createSegmentDto, websiteId);
-    }
     async findOne(websiteId, segmentId, user) {
         if (!(await this.websitesService.canViewWebsite(user, websiteId))) {
             throw new common_1.ForbiddenException();
         }
         return this.segmentsService.findOne(segmentId);
     }
+    async updatePost(websiteId, segmentId, updateSegmentDto, user) {
+        if (!(await this.websitesService.canUpdateWebsite(user, websiteId))) {
+            throw new common_1.ForbiddenException();
+        }
+        return this.segmentsService.update(segmentId, updateSegmentDto);
+    }
     async update(websiteId, segmentId, updateSegmentDto, user) {
         if (!(await this.websitesService.canUpdateWebsite(user, websiteId))) {
             throw new common_1.ForbiddenException();
         }
         return this.segmentsService.update(segmentId, updateSegmentDto);
+    }
+    async create(websiteId, createSegmentDto, user) {
+        if (!(await this.websitesService.canUpdateWebsite(user, websiteId))) {
+            throw new common_1.ForbiddenException();
+        }
+        return this.segmentsService.create(createSegmentDto, websiteId);
     }
     async remove(websiteId, segmentId, user) {
         if (!(await this.websitesService.canDeleteWebsite(user, websiteId))) {
@@ -77,16 +83,6 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], SegmentsController.prototype, "findAll", null);
 __decorate([
-    (0, swagger_1.ApiOperation)({ summary: '创建分段' }),
-    (0, common_1.Post)(),
-    __param(0, (0, common_1.Param)('websiteId')),
-    __param(1, (0, common_1.Body)()),
-    __param(2, (0, current_user_decorator_1.CurrentUser)()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, create_segment_dto_1.CreateSegmentDto, Object]),
-    __metadata("design:returntype", Promise)
-], SegmentsController.prototype, "create", null);
-__decorate([
     (0, swagger_1.ApiOperation)({ summary: '获取单个分段' }),
     (0, common_1.Get)(':segmentId'),
     __param(0, (0, common_1.Param)('websiteId')),
@@ -96,6 +92,17 @@ __decorate([
     __metadata("design:paramtypes", [String, String, Object]),
     __metadata("design:returntype", Promise)
 ], SegmentsController.prototype, "findOne", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({ summary: '更新分段（POST方法）' }),
+    (0, common_1.Post)(':segmentId'),
+    __param(0, (0, common_1.Param)('websiteId')),
+    __param(1, (0, common_1.Param)('segmentId')),
+    __param(2, (0, common_1.Body)()),
+    __param(3, (0, current_user_decorator_1.CurrentUser)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String, update_segment_dto_1.UpdateSegmentDto, Object]),
+    __metadata("design:returntype", Promise)
+], SegmentsController.prototype, "updatePost", null);
 __decorate([
     (0, swagger_1.ApiOperation)({ summary: '更新分段' }),
     (0, common_1.Put)(':segmentId'),
@@ -107,6 +114,16 @@ __decorate([
     __metadata("design:paramtypes", [String, String, update_segment_dto_1.UpdateSegmentDto, Object]),
     __metadata("design:returntype", Promise)
 ], SegmentsController.prototype, "update", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({ summary: '创建分段' }),
+    (0, common_1.Post)(),
+    __param(0, (0, common_1.Param)('websiteId')),
+    __param(1, (0, common_1.Body)()),
+    __param(2, (0, current_user_decorator_1.CurrentUser)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, create_segment_dto_1.CreateSegmentDto, Object]),
+    __metadata("design:returntype", Promise)
+], SegmentsController.prototype, "create", null);
 __decorate([
     (0, swagger_1.ApiOperation)({ summary: '删除分段' }),
     (0, common_1.Delete)(':segmentId'),

@@ -100,6 +100,7 @@ export declare class WebsitesController {
         y: number;
     }[]>;
     getMetrics(websiteId: string, type: string, startAt?: number, endAt?: number, limit?: number, offset?: number, search?: string, path?: string, referrer?: string, title?: string, country?: string, browser?: string, os?: string, device?: string, user?: any): Promise<any>;
+    getExpandedMetrics(websiteId: string, type: string, startAt?: number, endAt?: number, unit?: string, timezone?: string, limit?: number, offset?: number, user?: any): Promise<any>;
     getValues(websiteId: string, type: string, startAt?: number, endAt?: number, search?: string, user?: any): Promise<any>;
     getSessionActivity(websiteId: string, sessionId: string, startAt: number, endAt: number, user?: any): Promise<any[]>;
     getSessionProperties(websiteId: string, sessionId: string, user?: any): Promise<any[]>;

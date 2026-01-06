@@ -1330,4 +1330,332 @@ export class WebsitesAnalyticsService {
 
     return results.map((r: any) => ({ x: r.x, y: Number(r.y) }));
   }
+
+  async getExpandedMetrics(
+    websiteId: string,
+    type: string,
+    startDate: Date,
+    endDate: Date,
+    unit: string = 'day',
+    limit: number = 500,
+    offset: number = 0,
+  ) {
+    // Session columns
+    const SESSION_COLUMNS = [
+      'browser',
+      'os',
+      'device',
+      'screen',
+      'language',
+      'country',
+      'region',
+      'city',
+    ];
+
+    // Event columns
+    const EVENT_COLUMNS = [
+      'path',
+      'entry',
+      'exit',
+      'referrer',
+      'domain',
+      'title',
+      'query',
+      'event',
+      'tag',
+      'hostname',
+    ];
+
+    if (SESSION_COLUMNS.includes(type)) {
+      return this.getSessionExpandedMetrics(
+        websiteId,
+        type,
+        startDate,
+        endDate,
+        limit,
+        offset,
+      );
+    }
+
+    if (EVENT_COLUMNS.includes(type)) {
+      if (type === 'event') {
+        return this.getEventExpandedMetrics(
+          websiteId,
+          type,
+          startDate,
+          endDate,
+          limit,
+          offset,
+        );
+      } else {
+        return this.getPageviewExpandedMetrics(
+          websiteId,
+          type,
+          startDate,
+          endDate,
+          limit,
+          offset,
+        );
+      }
+    }
+
+    throw new ForbiddenException('Invalid metric type');
+  }
+
+  async getSessionExpandedMetrics(
+    websiteId: string,
+    type: string,
+    startDate: Date,
+    endDate: Date,
+    limit: number = 500,
+    offset: number = 0,
+  ) {
+    const columnMap: Record<string, string> = {
+      browser: 'browser',
+      os: 'os',
+      device: 'device',
+      screen: 'screen',
+      language: 'language',
+      country: 'country',
+      region: 'region',
+      city: 'city',
+    };
+
+    let column = columnMap[type] || type;
+    const includeCountry = type === 'city' || type === 'region';
+
+    // 处理language类型
+    if (type === 'language') {
+      column = 'LOWER(LEFT(session.language, 2))';
+    } else {
+      column = `session.${column}`;
+    }
+
+    // 构建SQL查询
+    // 注意：在SQL中使用数据库字段名（snake_case）
+    const countrySelect = includeCountry ? ', session.country as country' : '';
+    const countryGroupBy = includeCountry ? ', session.country' : '';
+
+    // 对于language类型，column已经是函数表达式，不需要session.前缀
+    const selectColumn = type === 'language' 
+      ? column 
+      : `session.${columnMap[type]}`;
+
+    const query = `
+      SELECT
+        name,
+        ${includeCountry ? 'country,' : ''}
+        SUM(t.c) as pageviews,
+        COUNT(DISTINCT t.session_id) as visitors,
+        COUNT(DISTINCT t.visit_id) as visits,
+        SUM(CASE WHEN t.c = 1 THEN 1 ELSE 0 END) as bounces,
+        SUM(TIMESTAMPDIFF(SECOND, t.min_time, t.max_time)) as totaltime
+      FROM (
+        SELECT
+          ${selectColumn} as name,
+          ${includeCountry ? 'session.country,' : ''}
+          website_event.session_id,
+          website_event.visit_id,
+          COUNT(*) as c,
+          MIN(website_event.created_at) as min_time,
+          MAX(website_event.created_at) as max_time
+        FROM website_event
+        INNER JOIN session ON session.session_id = website_event.session_id 
+          AND session.website_id = website_event.website_id
+        WHERE website_event.website_id = ?
+          AND website_event.created_at BETWEEN ? AND ?
+          AND website_event.event_type != ?
+        GROUP BY ${selectColumn}, website_event.session_id, website_event.visit_id
+        ${countryGroupBy}
+      ) as t
+      WHERE name IS NOT NULL AND name != ''
+      GROUP BY name
+      ${countryGroupBy}
+      ORDER BY visitors DESC, visits DESC
+      LIMIT ? OFFSET ?
+    `;
+
+    const results = await this.dataSource.query(query, [
+      websiteId,
+      startDate,
+      endDate,
+      EVENT_TYPE.CUSTOM_EVENT,
+      limit,
+      offset,
+    ]);
+
+    return results.map((r: any) => ({
+      name: r.name,
+      pageviews: Number(r.pageviews) || 0,
+      visitors: Number(r.visitors) || 0,
+      visits: Number(r.visits) || 0,
+      bounces: Number(r.bounces) || 0,
+      totaltime: Number(r.totaltime) || 0,
+      ...(r.country && { country: r.country }),
+    }));
+  }
+
+  async getPageviewExpandedMetrics(
+    websiteId: string,
+    type: string,
+    startDate: Date,
+    endDate: Date,
+    limit: number = 500,
+    offset: number = 0,
+  ) {
+    const columnMap: Record<string, string> = {
+      path: 'url_path',
+      entry: 'url_path',
+      exit: 'url_path',
+      referrer: 'referrer_domain',
+      domain: 'referrer_domain',
+      hostname: 'hostname',
+      title: 'page_title',
+      query: 'url_query',
+      tag: 'tag',
+    };
+
+    let column = columnMap[type] || type;
+    let excludeDomain = '';
+    let entryExitQuery = '';
+
+    if (type === 'referrer' || type === 'domain') {
+      excludeDomain =
+        "AND website_event.referrer_domain != website_event.hostname AND website_event.referrer_domain != ''";
+    }
+
+    // 处理entry和exit类型
+    if (type === 'entry' || type === 'exit') {
+      const aggregate = type === 'entry' ? 'MIN' : 'MAX';
+      entryExitQuery = `
+        INNER JOIN (
+          SELECT visit_id, ${aggregate}(created_at) as target_created_at
+          FROM website_event
+          WHERE website_id = ?
+            AND created_at BETWEEN ? AND ?
+            AND event_type != ?
+          GROUP BY visit_id
+        ) x ON x.visit_id = website_event.visit_id 
+          AND x.target_created_at = website_event.created_at
+      `;
+    }
+
+    const query = `
+      SELECT
+        name,
+        SUM(t.c) as pageviews,
+        COUNT(DISTINCT t.session_id) as visitors,
+        COUNT(DISTINCT t.visit_id) as visits,
+        SUM(CASE WHEN t.c = 1 THEN 1 ELSE 0 END) as bounces,
+        SUM(TIMESTAMPDIFF(SECOND, t.min_time, t.max_time)) as totaltime
+      FROM (
+        SELECT
+          ${column} as name,
+          website_event.session_id,
+          website_event.visit_id,
+          COUNT(*) as c,
+          MIN(website_event.created_at) as min_time,
+          MAX(website_event.created_at) as max_time
+        FROM website_event
+        ${entryExitQuery}
+        WHERE website_event.website_id = ?
+          AND website_event.created_at BETWEEN ? AND ?
+          AND website_event.event_type != ?
+          ${excludeDomain}
+        GROUP BY ${column}, website_event.session_id, website_event.visit_id
+      ) as t
+      WHERE name IS NOT NULL AND name != ''
+      GROUP BY name
+      ORDER BY visitors DESC, visits DESC
+      LIMIT ? OFFSET ?
+    `;
+
+    const queryParams = type === 'entry' || type === 'exit'
+      ? [
+          websiteId,
+          startDate,
+          endDate,
+          EVENT_TYPE.CUSTOM_EVENT,
+          websiteId,
+          startDate,
+          endDate,
+          EVENT_TYPE.CUSTOM_EVENT,
+          limit,
+          offset,
+        ]
+      : [
+          websiteId,
+          startDate,
+          endDate,
+          EVENT_TYPE.CUSTOM_EVENT,
+          limit,
+          offset,
+        ];
+
+    const results = await this.dataSource.query(query, queryParams);
+
+    return results.map((r: any) => ({
+      name: r.name,
+      pageviews: Number(r.pageviews) || 0,
+      visitors: Number(r.visitors) || 0,
+      visits: Number(r.visits) || 0,
+      bounces: Number(r.bounces) || 0,
+      totaltime: Number(r.totaltime) || 0,
+    }));
+  }
+
+  async getEventExpandedMetrics(
+    websiteId: string,
+    type: string,
+    startDate: Date,
+    endDate: Date,
+    limit: number = 500,
+    offset: number = 0,
+  ) {
+    const query = `
+      SELECT
+        name,
+        SUM(t.c) as pageviews,
+        COUNT(DISTINCT t.session_id) as visitors,
+        COUNT(DISTINCT t.visit_id) as visits,
+        SUM(CASE WHEN t.c = 1 THEN 1 ELSE 0 END) as bounces,
+        SUM(TIMESTAMPDIFF(SECOND, t.min_time, t.max_time)) as totaltime
+      FROM (
+        SELECT
+          website_event.event_name as name,
+          website_event.session_id,
+          website_event.visit_id,
+          COUNT(*) as c,
+          MIN(website_event.created_at) as min_time,
+          MAX(website_event.created_at) as max_time
+        FROM website_event
+        WHERE website_event.website_id = ?
+          AND website_event.created_at BETWEEN ? AND ?
+          AND website_event.event_type = ?
+        GROUP BY website_event.event_name, website_event.session_id, website_event.visit_id
+      ) as t
+      WHERE name IS NOT NULL AND name != ''
+      GROUP BY name
+      ORDER BY visitors DESC, visits DESC
+      LIMIT ? OFFSET ?
+    `;
+
+    const results = await this.dataSource.query(query, [
+      websiteId,
+      startDate,
+      endDate,
+      EVENT_TYPE.CUSTOM_EVENT,
+      limit,
+      offset,
+    ]);
+
+    return results.map((r: any) => ({
+      name: r.name,
+      pageviews: Number(r.pageviews) || 0,
+      visitors: Number(r.visitors) || 0,
+      visits: Number(r.visits) || 0,
+      bounces: Number(r.bounces) || 0,
+      totaltime: Number(r.totaltime) || 0,
+    }));
+  }
 }

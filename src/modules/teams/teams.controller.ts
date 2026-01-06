@@ -406,6 +406,35 @@ export class TeamsController {
     };
   }
 
+  @ApiOperation({ summary: '更新团队信息' })
+  @Put(':teamId')
+  async update(
+    @Param('teamId') teamId: string,
+    @Body() updateTeamDto: UpdateTeamDto,
+    @CurrentUser() user?: any,
+  ) {
+    if (!(await this.teamsService.canUpdateTeam(user, teamId))) {
+      throw new ForbiddenException(
+        'You must be the owner/manager of this team.',
+      );
+    }
+
+    return this.teamsService.update(teamId, updateTeamDto);
+  }
+
+  @ApiOperation({ summary: '删除团队' })
+  @Delete(':teamId')
+  async delete(@Param('teamId') teamId: string, @CurrentUser() user?: any) {
+    if (!(await this.teamsService.canDeleteTeam(user, teamId))) {
+      throw new ForbiddenException(
+        'You do not have permission to delete this team.',
+      );
+    }
+
+    await this.teamsService.delete(teamId);
+    return { message: 'Team deleted successfully' };
+  }
+
   @ApiOperation({ summary: '获取单个团队信息' })
   @Get(':teamId')
   async findOne(@Param('teamId') teamId: string, @CurrentUser() user?: any) {

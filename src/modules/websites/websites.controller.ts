@@ -640,6 +640,49 @@ export class WebsitesController {
     throw new ForbiddenException('Invalid metric type');
   }
 
+  @ApiOperation({ summary: '获取展开的指标数据' })
+  @Get(':websiteId/metrics/expanded')
+  @ApiQuery({ name: 'type', required: true, type: String })
+  @ApiQuery({ name: 'startAt', required: false, type: Number })
+  @ApiQuery({ name: 'endAt', required: false, type: Number })
+  @ApiQuery({ name: 'unit', required: false, type: String })
+  @ApiQuery({ name: 'timezone', required: false, type: String })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'offset', required: false, type: Number })
+  async getExpandedMetrics(
+    @Param('websiteId') websiteId: string,
+    @Query('type') type: string,
+    @Query('startAt') startAt?: number,
+    @Query('endAt') endAt?: number,
+    @Query('unit') unit?: string,
+    @Query('timezone') timezone?: string,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number,
+    @CurrentUser() user?: any,
+  ) {
+    const shareToken = user?.shareToken;
+    if (
+      !(await this.websitesService.canViewWebsite(user, websiteId, shareToken))
+    ) {
+      throw new ForbiddenException();
+    }
+
+    const startDate = startAt
+      ? new Date(startAt)
+      : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const endDate = endAt ? new Date(endAt) : new Date();
+
+    return this.websitesAnalyticsService.getExpandedMetrics(
+      websiteId,
+      type,
+      startDate,
+      endDate,
+      unit || 'day',
+      limit ? Number(limit) : 500,
+      offset ? Number(offset) : 0,
+    );
+  }
+
   @ApiOperation({ summary: '获取值列表' })
   @Get(':websiteId/values')
   @ApiQuery({ name: 'type', required: true, type: String })

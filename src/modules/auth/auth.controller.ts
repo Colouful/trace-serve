@@ -34,7 +34,7 @@ export class AuthController {
     );
 
     if (!user) {
-      throw new UnauthorizedException('Incorrect username or password');
+      throw new UnauthorizedException('用户名或密码不正确');
     }
 
     return this.authService.login(user);

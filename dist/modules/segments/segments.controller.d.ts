@@ -12,9 +12,10 @@ export declare class SegmentsController {
         page: number;
         pageSize: number;
     }>;
-    create(websiteId: string, createSegmentDto: CreateSegmentDto, user?: any): Promise<import("../../entities").Segment>;
     findOne(websiteId: string, segmentId: string, user?: any): Promise<import("../../entities").Segment>;
+    updatePost(websiteId: string, segmentId: string, updateSegmentDto: UpdateSegmentDto, user?: any): Promise<import("../../entities").Segment>;
     update(websiteId: string, segmentId: string, updateSegmentDto: UpdateSegmentDto, user?: any): Promise<import("../../entities").Segment>;
+    create(websiteId: string, createSegmentDto: CreateSegmentDto, user?: any): Promise<import("../../entities").Segment>;
     remove(websiteId: string, segmentId: string, user?: any): Promise<{
         success: boolean;
     }>;

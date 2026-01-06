@@ -19,6 +19,7 @@ const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
 const teams_service_1 = require("./teams.service");
 const create_team_dto_1 = require("./dto/create-team.dto");
+const update_team_dto_1 = require("./dto/update-team.dto");
 const join_team_dto_1 = require("./dto/join-team.dto");
 const create_team_user_dto_1 = require("./dto/create-team-user.dto");
 const update_team_user_dto_1 = require("./dto/update-team-user.dto");
@@ -193,6 +194,19 @@ let TeamsController = class TeamsController {
             search,
         };
     }
+    async update(teamId, updateTeamDto, user) {
+        if (!(await this.teamsService.canUpdateTeam(user, teamId))) {
+            throw new common_1.ForbiddenException('You must be the owner/manager of this team.');
+        }
+        return this.teamsService.update(teamId, updateTeamDto);
+    }
+    async delete(teamId, user) {
+        if (!(await this.teamsService.canDeleteTeam(user, teamId))) {
+            throw new common_1.ForbiddenException('You do not have permission to delete this team.');
+        }
+        await this.teamsService.delete(teamId);
+        return { message: 'Team deleted successfully' };
+    }
     async findOne(teamId, user) {
         if (!(await this.teamsService.canViewTeam(user, teamId))) {
             throw new common_1.ForbiddenException('You must be a member of this team.');
@@ -338,6 +352,25 @@ __decorate([
     __metadata("design:paramtypes", [String, Number, Number, String, Object]),
     __metadata("design:returntype", Promise)
 ], TeamsController.prototype, "getTeamPixels", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({ summary: '更新团队信息' }),
+    (0, common_1.Put)(':teamId'),
+    __param(0, (0, common_1.Param)('teamId')),
+    __param(1, (0, common_1.Body)()),
+    __param(2, (0, current_user_decorator_1.CurrentUser)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, update_team_dto_1.UpdateTeamDto, Object]),
+    __metadata("design:returntype", Promise)
+], TeamsController.prototype, "update", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({ summary: '删除团队' }),
+    (0, common_1.Delete)(':teamId'),
+    __param(0, (0, common_1.Param)('teamId')),
+    __param(1, (0, current_user_decorator_1.CurrentUser)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", Promise)
+], TeamsController.prototype, "delete", null);
 __decorate([
     (0, swagger_1.ApiOperation)({ summary: '获取单个团队信息' }),
     (0, common_1.Get)(':teamId'),
