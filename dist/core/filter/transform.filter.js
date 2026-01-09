@@ -9,6 +9,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.HttpExceptionFilter = void 0;
 const common_1 = require("@nestjs/common");
 const moment = require("moment");
+const StatusCodes_1 = require("../../constant/StatusCodes");
 let HttpExceptionFilter = class HttpExceptionFilter {
     catch(exception, host) {
         const timestamp = moment().format('YYYY-MM-DD HH:mm:ss');
@@ -24,9 +25,10 @@ let HttpExceptionFilter = class HttpExceptionFilter {
                     ? exceptionResponse.message
                     : exceptionResponse.message[0];
         }
+        const defaultMessage = (0, StatusCodes_1.getStatusMessage)(status);
         const message = exception.message
             ? exception.message
-            : `${status >= 500 ? 'Service Error' : 'Client Error'}`;
+            : defaultMessage;
         if (validMessage === 'Unauthorized') {
             validMessage = '未经授权的请求';
         }
@@ -34,9 +36,10 @@ let HttpExceptionFilter = class HttpExceptionFilter {
             message === 'ThrottlerException: Too Many Requests') {
             validMessage = '操作频率过高';
         }
+        const finalMessage = validMessage || message || defaultMessage;
         const errorResponse = {
             data: {},
-            message: validMessage || message,
+            message: finalMessage,
             code: -1,
             timestamp,
             path: request.url,

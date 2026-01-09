@@ -5,6 +5,7 @@ import {
   HttpException,
 } from '@nestjs/common';
 import * as moment from 'moment';
+import { getStatusMessage } from '../../constant/StatusCodes';
 
 @Catch(HttpException)
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -25,10 +26,13 @@ export class HttpExceptionFilter implements ExceptionFilter {
           : exceptionResponse.message[0];
     }
 
+    // 如果没有自定义消息，使用状态码对应的中文描述
+    const defaultMessage = getStatusMessage(status);
     const message = exception.message
       ? exception.message
-      : `${status >= 500 ? 'Service Error' : 'Client Error'}`;
+      : defaultMessage;
 
+    // 特殊消息的中文翻译
     if (validMessage === 'Unauthorized') {
       validMessage = '未经授权的请求';
     }
@@ -40,9 +44,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
       validMessage = '操作频率过高';
     }
 
+    // 如果 validMessage 为空，使用状态码对应的中文描述或原始消息
+    const finalMessage = validMessage || message || defaultMessage;
+
     const errorResponse = {
       data: {},
-      message: validMessage || message,
+      message: finalMessage,
       code: -1,
       timestamp,
       path: request.url,
