@@ -28,7 +28,7 @@ export declare class UsersService {
     }>;
     findOne(userId: string, includePassword?: boolean): Promise<User>;
     findByUsername(username: string, includePassword?: boolean, showDeleted?: boolean): Promise<User>;
-    create(createUserDto: CreateUserDto): Promise<{
+    create(createUserDto: CreateUserDto, currentUser: any): Promise<{
         id: string;
         username: string;
         role: string;
@@ -45,7 +45,7 @@ export declare class UsersService {
         reports: Report[];
     }>;
     update(userId: string, updateUserDto: UpdateUserDto, currentUser: any): Promise<User>;
-    changePassword(userId: string, changePasswordDto: ChangePasswordDto): Promise<User>;
+    changePassword(userId: string, changePasswordDto: ChangePasswordDto, currentUser: any): Promise<User>;
     delete(userId: string, currentUser: any): Promise<void>;
     canCreateUser(user: any): Promise<boolean>;
     canViewUser(user: any, viewedUserId: string): Promise<boolean>;

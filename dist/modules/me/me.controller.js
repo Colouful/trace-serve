@@ -33,7 +33,7 @@ let MeController = class MeController {
         return this.authService.verify(user.userId);
     }
     async changePassword(changePasswordDto, user) {
-        return this.usersService.changePassword(user.userId, changePasswordDto);
+        return this.usersService.changePassword(user.userId, changePasswordDto, user);
     }
     async getMyWebsites(page, pageSize, includeTeams, user) {
         return this.websitesService.findAll(user.userId, page ? Number(page) : 1, pageSize ? Number(pageSize) : 20, undefined, 'name', includeTeams === true);

@@ -89,7 +89,7 @@ export class UsersController {
       throw new ForbiddenException();
     }
 
-    return this.usersService.create(createUserDto);
+    return this.usersService.create(createUserDto, user);
   }
 
   @ApiOperation({ summary: '更新用户信息' })

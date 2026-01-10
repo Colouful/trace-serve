@@ -146,7 +146,7 @@ export class UsersService {
     });
   }
 
-  async create(createUserDto: CreateUserDto) {
+  async create(createUserDto: CreateUserDto, currentUser: any) {
     const existingUser = await this.findByUsername(
       createUserDto.username,
       false,
@@ -157,11 +157,19 @@ export class UsersService {
       throw new BadRequestException('User already exists');
     }
 
+    // 验证只有管理员可以创建管理员用户
+    const requestedRole = createUserDto.role || ROLES.USER;
+    if (requestedRole === ROLES.ADMIN) {
+      if (!currentUser || !currentUser.isAdmin) {
+        throw new ForbiddenException('只有管理员可以创建管理员用户');
+      }
+    }
+
     const user = this.userRepository.create({
       id: createUserDto.id || uuid(),
       username: createUserDto.username,
       password: bcrypt.hashSync(createUserDto.password, 10),
-      role: createUserDto.role || ROLES.USER,
+      role: requestedRole,
     });
 
     const saved = await this.userRepository.save(user);
@@ -170,13 +178,34 @@ export class UsersService {
   }
 
   async update(userId: string, updateUserDto: UpdateUserDto, currentUser: any) {
+    if (!currentUser) {
+      throw new ForbiddenException('未授权访问');
+    }
+
     const user = await this.findOne(userId);
 
-    const data: any = {};
+    // 防止用户修改自己的权限（权限提升漏洞）
+    const isUpdatingSelf =
+      (currentUser.userId && currentUser.userId === userId) ||
+      (currentUser.id && currentUser.id === userId);
 
-    if (updateUserDto.password) {
-      data.password = bcrypt.hashSync(updateUserDto.password, 10);
+    // 禁止用户修改自己的角色
+    if (isUpdatingSelf && updateUserDto.role) {
+      throw new ForbiddenException('您不能修改自己的角色!');
     }
+
+    // 禁止非管理员用户修改自己的用户名
+    if (isUpdatingSelf && updateUserDto.username && !currentUser.isAdmin) {
+      throw new ForbiddenException('您不能修改自己的用户名!');
+    }
+
+    // 禁止通过 update 接口直接修改密码（应使用 changePassword 接口）
+    // 注意：管理员也不能通过此接口修改密码，如需重置其他用户密码，应使用专门的接口
+    if (updateUserDto.password) {
+      throw new BadRequestException('请使用 /me/password 接口修改密码');
+    }
+
+    const data: any = {};
 
     // Only admin can change these fields
     if (updateUserDto.role && currentUser.isAdmin) {
@@ -199,11 +228,27 @@ export class UsersService {
     return this.findOne(userId);
   }
 
-  async changePassword(userId: string, changePasswordDto: ChangePasswordDto) {
+  async changePassword(
+    userId: string,
+    changePasswordDto: ChangePasswordDto,
+    currentUser: any,
+  ) {
+    if (!currentUser) {
+      throw new ForbiddenException('未授权访问');
+    }
+
+    // 只能修改自己的密码
+    const isChangingOwnPassword =
+      (currentUser.userId && currentUser.userId === userId) ||
+      (currentUser.id && currentUser.id === userId);
+    if (!isChangingOwnPassword) {
+      throw new ForbiddenException('您只能修改自己的密码');
+    }
+
     const user = await this.findOne(userId, true);
 
     if (!bcrypt.compareSync(changePasswordDto.currentPassword, user.password)) {
-      throw new BadRequestException('Current password is incorrect');
+      throw new BadRequestException('当前密码不正确');
     }
 
     const password = bcrypt.hashSync(changePasswordDto.newPassword, 10);

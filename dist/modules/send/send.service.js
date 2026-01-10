@@ -86,7 +86,6 @@ let SendService = class SendService {
         const sessionSalt = (0, crypto_util_1.hash)((0, date_fns_util_1.startOfMonth)(createdAt).toUTCString());
         const visitSalt = (0, crypto_util_1.hash)((0, date_fns_util_1.startOfHour)(createdAt).toUTCString());
         const userAgent = payload.userAgent || request.headers['user-agent'] || '';
-        console.log(`[GeoIP] payload: ${JSON.stringify(payload)}`);
         const payloadIp = payload.ip;
         const forwardedFor = request.headers['x-forwarded-for']
             ?.split(',')[0]
@@ -111,15 +110,6 @@ let SendService = class SendService {
         if (ip) {
             ip = (0, ip_util_1.stripPort)(ip);
         }
-        console.log('[GeoIP] ========== IP地理位置解析开始 ==========');
-        console.log(`[GeoIP] 步骤1 - IP地址获取:`);
-        console.log(`  - payload.ip: ${payloadIp || '(空)'}`);
-        console.log(`  - x-forwarded-for: ${forwardedFor || '(空)'}`);
-        console.log(`  - x-real-ip: ${realIp || '(空)'}`);
-        console.log(`  - request.ip: ${requestIp || '(空)'}`);
-        console.log(`  - socket.remoteAddress: ${socketRemoteAddress || '(空)'}`);
-        console.log(`  - connection.remoteAddress: ${connectionRemoteAddress || '(空)'}`);
-        console.log(`  - 最终使用IP: ${ip || '(未获取到IP)'}`);
         const browser = payload.browser || (0, detect_util_1.detectBrowser)(userAgent);
         const os = payload.os || (0, detect_util_1.detectOS)(userAgent);
         const device = payload.device || (0, detect_util_1.detectDevice)(userAgent, screen);
@@ -128,27 +118,19 @@ let SendService = class SendService {
         let city = null;
         if (ip) {
             try {
-                console.log(`[GeoIP] 步骤2 - 开始解析IP地址: ${ip}`);
                 const geoInfo = await (0, geoip_util_1.getGeoIPWithCache)(ip);
                 country = geoInfo.country || null;
                 region = geoInfo.region || null;
                 city = geoInfo.city || null;
                 if (!country) {
                     country = 'CN';
-                    console.log(`[GeoIP] ⚠️  IP ${ip} 解析失败，使用默认值: 中国CN`);
                 }
                 if (!region) {
                     region = '北京市';
-                    console.log(`[GeoIP] ⚠️  IP ${ip} 州/省解析失败，使用默认值: 北京市`);
                 }
                 if (!city) {
                     city = '北京市';
-                    console.log(`[GeoIP] ⚠️  IP ${ip} 县/市解析失败，使用默认值: 北京市`);
                 }
-                console.log(`[GeoIP] 步骤3 - 解析结果:`);
-                console.log(`  - country: ${country || '(空)'}`);
-                console.log(`  - region: ${region || '(空)'}`);
-                console.log(`  - city: ${city || '(空)'}`);
                 if (country) {
                     console.log(`[GeoIP] ✅ IP ${ip} 解析成功: ${country} ${region || ''} ${city || ''}`);
                 }

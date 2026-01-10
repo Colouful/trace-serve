@@ -37,7 +37,7 @@ export class MeController {
     @Body() changePasswordDto: ChangePasswordDto,
     @CurrentUser() user: any,
   ) {
-    return this.usersService.changePassword(user.userId, changePasswordDto);
+    return this.usersService.changePassword(user.userId, changePasswordDto, user);
   }
 
   @ApiOperation({ summary: '获取当前用户的网站列表' })

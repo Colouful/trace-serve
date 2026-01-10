@@ -44,7 +44,7 @@ let UsersController = class UsersController {
         if (!(await this.usersService.canCreateUser(user))) {
             throw new common_1.ForbiddenException();
         }
-        return this.usersService.create(createUserDto);
+        return this.usersService.create(createUserDto, user);
     }
     async update(userId, updateUserDto, user) {
         if (!(await this.usersService.canUpdateUser(user, userId))) {
