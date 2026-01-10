@@ -3,13 +3,29 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { User } from '../../entities/user.entity';
 import { TeamUser } from '../../entities/team-user.entity';
+import { ToolsCaptcha } from '../../common/captcha';
+import { RedisCacheService } from '../../redis/redis-cache.service';
 export declare class AuthService {
     private userRepository;
     private teamUserRepository;
     private jwtService;
     private configService;
-    constructor(userRepository: Repository<User>, teamUserRepository: Repository<TeamUser>, jwtService: JwtService, configService: ConfigService);
-    validateUser(username: string, password: string): Promise<any>;
+    private toolsCaptcha;
+    private redisCacheService;
+    constructor(userRepository: Repository<User>, teamUserRepository: Repository<TeamUser>, jwtService: JwtService, configService: ConfigService, toolsCaptcha: ToolsCaptcha, redisCacheService: RedisCacheService);
+    generateCaptcha(): Promise<{
+        captchaId: string;
+        svg: string;
+    }>;
+    verifyCaptcha(captchaId: string, captcha: string): Promise<void>;
+    checkLoginBanned(username: string): Promise<void>;
+    getLoginFailureCount(username: string): Promise<number>;
+    recordLoginFailure(username: string): Promise<number>;
+    clearLoginFailure(username: string): Promise<void>;
+    validateUser(username: string, password: string, recordFailure?: boolean): Promise<{
+        user: any;
+        failureCount?: number;
+    } | null>;
     login(user: any): Promise<{
         token: string;
         user: {

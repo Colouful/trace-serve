@@ -23,12 +23,31 @@ let AuthController = class AuthController {
     constructor(authService) {
         this.authService = authService;
     }
+    async getCaptcha() {
+        const captchaData = await this.authService.generateCaptcha();
+        return {
+            captchaId: captchaData.captchaId,
+            captchaSvg: captchaData.svg,
+        };
+    }
     async login(loginDto) {
-        const user = await this.authService.validateUser(loginDto.username, loginDto.password);
-        if (!user) {
-            throw new common_1.UnauthorizedException('用户名或密码不正确');
+        await this.authService.verifyCaptcha(loginDto.captchaId, loginDto.captcha);
+        await this.authService.checkLoginBanned(loginDto.username);
+        const result = await this.authService.validateUser(loginDto.username, loginDto.password);
+        if (!result || !result.user) {
+            const failureCount = result?.failureCount || 0;
+            const remainingAttempts = Math.max(0, 5 - failureCount);
+            const message = remainingAttempts > 0
+                ? `用户名或密码不正确，当前是第${failureCount}次失败，还剩${remainingAttempts}次机会`
+                : '用户名或密码不正确，账号已被禁止登录2小时';
+            throw new common_1.UnauthorizedException(message);
         }
-        return this.authService.login(user);
+        await this.authService.clearLoginFailure(loginDto.username);
+        const loginResult = await this.authService.login(result.user);
+        return {
+            ...loginResult,
+            failureCount: 0,
+        };
     }
     async verify(req) {
         return this.authService.verify(req.user.userId);
@@ -44,6 +63,14 @@ let AuthController = class AuthController {
     }
 };
 exports.AuthController = AuthController;
+__decorate([
+    (0, swagger_1.ApiOperation)({ summary: '获取验证码' }),
+    (0, public_decorator_1.Public)(),
+    (0, common_1.Get)('captcha'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", Promise)
+], AuthController.prototype, "getCaptcha", null);
 __decorate([
     (0, swagger_1.ApiOperation)({ summary: '用户登录' }),
     (0, public_decorator_1.Public)(),

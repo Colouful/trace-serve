@@ -23,27 +23,101 @@ const axios_1 = require("axios");
 const user_entity_1 = require("../../entities/user.entity");
 const team_user_entity_1 = require("../../entities/team-user.entity");
 const Roles_1 = require("../../constant/Roles");
+const captcha_1 = require("../../common/captcha");
+const redis_cache_service_1 = require("../../redis/redis-cache.service");
+const RedisKeyPrefix_1 = require("../../constant/RedisKeyPrefix");
+const LengthOfTime_1 = require("../../constant/LengthOfTime");
+const uuid_util_1 = require("../../common/utils/uuid.util");
 let AuthService = class AuthService {
-    constructor(userRepository, teamUserRepository, jwtService, configService) {
+    constructor(userRepository, teamUserRepository, jwtService, configService, toolsCaptcha, redisCacheService) {
         this.userRepository = userRepository;
         this.teamUserRepository = teamUserRepository;
         this.jwtService = jwtService;
         this.configService = configService;
+        this.toolsCaptcha = toolsCaptcha;
+        this.redisCacheService = redisCacheService;
     }
-    async validateUser(username, password) {
+    async generateCaptcha() {
+        const captcha = await this.toolsCaptcha.captchaFun(4);
+        const captchaId = (0, uuid_util_1.uuid)();
+        const captchaKey = `${RedisKeyPrefix_1.RedisPrefixCaptcha}${captchaId}`;
+        await this.redisCacheService.cacheSet(captchaKey, captcha.text.toLowerCase(), LengthOfTime_1.CAPCODE_FIRST_SET_TIME);
+        return {
+            captchaId,
+            svg: captcha.data,
+        };
+    }
+    async verifyCaptcha(captchaId, captcha) {
+        if (!captchaId || !captcha) {
+            throw new common_1.BadRequestException('验证码ID和验证码不能为空');
+        }
+        const captchaKey = `${RedisKeyPrefix_1.RedisPrefixCaptcha}${captchaId}`;
+        const storedCaptcha = await this.redisCacheService.cacheGet(captchaKey);
+        if (!storedCaptcha) {
+            throw new common_1.BadRequestException('验证码已过期，请重新获取');
+        }
+        if (storedCaptcha.toLowerCase() !== captcha.toLowerCase()) {
+            throw new common_1.BadRequestException('验证码错误');
+        }
+        await this.redisCacheService.cacheDel(captchaKey);
+    }
+    async checkLoginBanned(username) {
+        const bannedKey = `${RedisKeyPrefix_1.RedisPrefixLoginBanned}${username}`;
+        const banned = await this.redisCacheService.cacheGet(bannedKey);
+        if (banned) {
+            throw new common_1.BadRequestException('由于连续多次密码错误，您的账号已被禁止登录2小时，请稍后再试');
+        }
+    }
+    async getLoginFailureCount(username) {
+        const failCountKey = `${RedisKeyPrefix_1.RedisPrefixLoginFailCount}${username}`;
+        const currentCount = await this.redisCacheService.cacheGet(failCountKey);
+        return currentCount ? parseInt(currentCount, 10) : 0;
+    }
+    async recordLoginFailure(username) {
+        const failCountKey = `${RedisKeyPrefix_1.RedisPrefixLoginFailCount}${username}`;
+        const currentCount = await this.redisCacheService.cacheGet(failCountKey);
+        let newCount = 1;
+        if (currentCount) {
+            newCount = parseInt(currentCount, 10) + 1;
+        }
+        await this.redisCacheService.cacheSet(failCountKey, newCount.toString(), LengthOfTime_1.LOGIN_BANNED_TIME);
+        if (newCount >= LengthOfTime_1.MAX_LOGIN_FAIL_COUNT) {
+            const bannedKey = `${RedisKeyPrefix_1.RedisPrefixLoginBanned}${username}`;
+            await this.redisCacheService.cacheSet(bannedKey, '1', LengthOfTime_1.LOGIN_BANNED_TIME);
+        }
+        return newCount;
+    }
+    async clearLoginFailure(username) {
+        const failCountKey = `${RedisKeyPrefix_1.RedisPrefixLoginFailCount}${username}`;
+        const bannedKey = `${RedisKeyPrefix_1.RedisPrefixLoginBanned}${username}`;
+        await this.redisCacheService.cacheDel(failCountKey);
+        await this.redisCacheService.cacheDel(bannedKey);
+    }
+    async validateUser(username, password, recordFailure = true) {
         const user = await this.userRepository.findOne({
             where: { username, deletedAt: null },
             select: ['id', 'username', 'password', 'role', 'createdAt'],
         });
         if (!user) {
+            if (recordFailure) {
+                const failureCount = await this.recordLoginFailure(username);
+                return { user: null, failureCount };
+            }
             return null;
         }
         const isPasswordValid = bcrypt.compareSync(password, user.password);
         if (!isPasswordValid) {
+            if (recordFailure) {
+                const failureCount = await this.recordLoginFailure(username);
+                return { user: null, failureCount };
+            }
             return null;
         }
+        if (recordFailure) {
+            await this.clearLoginFailure(username);
+        }
         const { password: _password, ...result } = user;
-        return result;
+        return { user: result };
     }
     async login(user) {
         const payload = { userId: user.id, role: user.role };
@@ -187,6 +261,8 @@ exports.AuthService = AuthService = __decorate([
     __metadata("design:paramtypes", [typeorm_2.Repository,
         typeorm_2.Repository,
         jwt_1.JwtService,
-        config_1.ConfigService])
+        config_1.ConfigService,
+        captcha_1.ToolsCaptcha,
+        redis_cache_service_1.RedisCacheService])
 ], AuthService);
 //# sourceMappingURL=auth.service.js.map

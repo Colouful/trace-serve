@@ -9,11 +9,14 @@ import { JwtStrategy } from './jwt.strategy';
 import { User } from '../../entities/user.entity';
 import { TeamUser } from '../../entities/team-user.entity';
 import { Team } from '../../entities/team.entity';
+import { ToolsCaptcha } from '../../common/captcha';
+import { RedisCacheModule } from '../../redis/redis-cache.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([User, TeamUser, Team]),
     PassportModule,
+    RedisCacheModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -24,7 +27,7 @@ import { Team } from '../../entities/team.entity';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],
+  providers: [AuthService, JwtStrategy, ToolsCaptcha],
   exports: [AuthService],
 })
 export class AuthModule {}

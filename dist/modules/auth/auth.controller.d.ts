@@ -3,7 +3,12 @@ import { LoginDto } from './dto/login.dto';
 export declare class AuthController {
     private readonly authService;
     constructor(authService: AuthService);
+    getCaptcha(): Promise<{
+        captchaId: string;
+        captchaSvg: string;
+    }>;
     login(loginDto: LoginDto): Promise<{
+        failureCount: number;
         token: string;
         user: {
             id: any;

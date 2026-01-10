@@ -18,6 +18,8 @@ const jwt_strategy_1 = require("./jwt.strategy");
 const user_entity_1 = require("../../entities/user.entity");
 const team_user_entity_1 = require("../../entities/team-user.entity");
 const team_entity_1 = require("../../entities/team.entity");
+const captcha_1 = require("../../common/captcha");
+const redis_cache_module_1 = require("../../redis/redis-cache.module");
 let AuthModule = class AuthModule {
 };
 exports.AuthModule = AuthModule;
@@ -26,6 +28,7 @@ exports.AuthModule = AuthModule = __decorate([
         imports: [
             typeorm_1.TypeOrmModule.forFeature([user_entity_1.User, team_user_entity_1.TeamUser, team_entity_1.Team]),
             passport_1.PassportModule,
+            redis_cache_module_1.RedisCacheModule,
             jwt_1.JwtModule.registerAsync({
                 imports: [config_1.ConfigModule],
                 inject: [config_1.ConfigService],
@@ -36,7 +39,7 @@ exports.AuthModule = AuthModule = __decorate([
             }),
         ],
         controllers: [auth_controller_1.AuthController],
-        providers: [auth_service_1.AuthService, jwt_strategy_1.JwtStrategy],
+        providers: [auth_service_1.AuthService, jwt_strategy_1.JwtStrategy, captcha_1.ToolsCaptcha],
         exports: [auth_service_1.AuthService],
     })
 ], AuthModule);

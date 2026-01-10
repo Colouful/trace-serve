@@ -2,6 +2,7 @@ import {
   Injectable,
   UnauthorizedException,
   HttpException,
+  BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -12,6 +13,19 @@ import axios, { AxiosRequestConfig } from 'axios';
 import { User } from '../../entities/user.entity';
 import { TeamUser } from '../../entities/team-user.entity';
 import { ROLES } from '../../constant/Roles';
+import { ToolsCaptcha } from '../../common/captcha';
+import { RedisCacheService } from '../../redis/redis-cache.service';
+import {
+  RedisPrefixCaptcha,
+  RedisPrefixLoginFailCount,
+  RedisPrefixLoginBanned,
+} from '../../constant/RedisKeyPrefix';
+import {
+  CAPCODE_FIRST_SET_TIME,
+  LOGIN_BANNED_TIME,
+  MAX_LOGIN_FAIL_COUNT,
+} from '../../constant/LengthOfTime';
+import { uuid } from '../../common/utils/uuid.util';
 
 @Injectable()
 export class AuthService {
@@ -22,26 +36,167 @@ export class AuthService {
     private teamUserRepository: Repository<TeamUser>,
     private jwtService: JwtService,
     private configService: ConfigService,
+    private toolsCaptcha: ToolsCaptcha,
+    private redisCacheService: RedisCacheService,
   ) {}
 
-  async validateUser(username: string, password: string): Promise<any> {
+  /**
+   * 生成验证码
+   * @returns 返回验证码SVG和验证码ID
+   */
+  async generateCaptcha() {
+    const captcha = await this.toolsCaptcha.captchaFun(4);
+    const captchaId = uuid();
+    const captchaKey = `${RedisPrefixCaptcha}${captchaId}`;
+
+    // 将验证码答案存储到Redis，设置过期时间
+    await this.redisCacheService.cacheSet(
+      captchaKey,
+      captcha.text.toLowerCase(),
+      CAPCODE_FIRST_SET_TIME,
+    );
+
+    return {
+      captchaId,
+      svg: captcha.data,
+    };
+  }
+
+  /**
+   * 验证验证码
+   * @param captchaId 验证码ID
+   * @param captcha 用户输入的验证码
+   */
+  async verifyCaptcha(captchaId: string, captcha: string) {
+    if (!captchaId || !captcha) {
+      throw new BadRequestException('验证码ID和验证码不能为空');
+    }
+
+    const captchaKey = `${RedisPrefixCaptcha}${captchaId}`;
+    const storedCaptcha = await this.redisCacheService.cacheGet(captchaKey);
+
+    if (!storedCaptcha) {
+      throw new BadRequestException('验证码已过期，请重新获取');
+    }
+
+    if (storedCaptcha.toLowerCase() !== captcha.toLowerCase()) {
+      throw new BadRequestException('验证码错误');
+    }
+
+    // 验证成功后删除验证码
+    await this.redisCacheService.cacheDel(captchaKey);
+  }
+
+  /**
+   * 检查用户是否被禁止登录
+   * @param username 用户名
+   * @throws BadRequestException 如果用户被禁止登录
+   */
+  async checkLoginBanned(username: string) {
+    const bannedKey = `${RedisPrefixLoginBanned}${username}`;
+    const banned = await this.redisCacheService.cacheGet(bannedKey);
+
+    if (banned) {
+      throw new BadRequestException(
+        '由于连续多次密码错误，您的账号已被禁止登录2小时，请稍后再试',
+      );
+    }
+  }
+
+  /**
+   * 获取当前登录失败次数
+   * @param username 用户名
+   * @returns 失败次数，如果不存在则返回0
+   */
+  async getLoginFailureCount(username: string): Promise<number> {
+    const failCountKey = `${RedisPrefixLoginFailCount}${username}`;
+    const currentCount = await this.redisCacheService.cacheGet(failCountKey);
+    return currentCount ? parseInt(currentCount, 10) : 0;
+  }
+
+  /**
+   * 记录登录失败
+   * @param username 用户名
+   * @returns 新的失败次数
+   */
+  async recordLoginFailure(username: string): Promise<number> {
+    const failCountKey = `${RedisPrefixLoginFailCount}${username}`;
+    const currentCount = await this.redisCacheService.cacheGet(failCountKey);
+
+    let newCount = 1;
+    if (currentCount) {
+      newCount = parseInt(currentCount, 10) + 1;
+    }
+
+    // 更新失败次数，设置过期时间为禁止登录时长（2小时）
+    await this.redisCacheService.cacheSet(
+      failCountKey,
+      newCount.toString(),
+      LOGIN_BANNED_TIME,
+    );
+
+    // 如果达到最大失败次数，设置禁止登录标记
+    if (newCount >= MAX_LOGIN_FAIL_COUNT) {
+      const bannedKey = `${RedisPrefixLoginBanned}${username}`;
+      await this.redisCacheService.cacheSet(
+        bannedKey,
+        '1',
+        LOGIN_BANNED_TIME,
+      );
+    }
+
+    return newCount;
+  }
+
+  /**
+   * 清除登录失败记录（登录成功时调用）
+   * @param username 用户名
+   */
+  async clearLoginFailure(username: string) {
+    const failCountKey = `${RedisPrefixLoginFailCount}${username}`;
+    const bannedKey = `${RedisPrefixLoginBanned}${username}`;
+
+    await this.redisCacheService.cacheDel(failCountKey);
+    await this.redisCacheService.cacheDel(bannedKey);
+  }
+
+  async validateUser(
+    username: string,
+    password: string,
+    recordFailure = true,
+  ): Promise<{ user: any; failureCount?: number } | null> {
     const user = await this.userRepository.findOne({
       where: { username, deletedAt: null },
       select: ['id', 'username', 'password', 'role', 'createdAt'],
     });
 
     if (!user) {
+      // 如果用户不存在，也记录失败（防止用户名枚举攻击）
+      if (recordFailure) {
+        const failureCount = await this.recordLoginFailure(username);
+        return { user: null, failureCount };
+      }
       return null;
     }
 
     const isPasswordValid = bcrypt.compareSync(password, user.password);
     if (!isPasswordValid) {
+      // 密码错误，记录失败次数
+      if (recordFailure) {
+        const failureCount = await this.recordLoginFailure(username);
+        return { user: null, failureCount };
+      }
       return null;
+    }
+
+    // 登录成功，清除失败记录
+    if (recordFailure) {
+      await this.clearLoginFailure(username);
     }
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { password: _password, ...result } = user;
-    return result;
+    return { user: result };
   }
 
   async login(user: any) {
