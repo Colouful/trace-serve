@@ -91,6 +91,7 @@ export declare class WebsitesAnalyticsService {
         count: number;
     }[]>;
     getChannelMetrics(websiteId: string, startDate: Date, endDate: Date, filters?: Record<string, any>): Promise<any>;
+    getChannelExpandedMetrics(websiteId: string, startDate: Date, endDate: Date, limit?: number, offset?: number): Promise<any>;
     getExpandedMetrics(websiteId: string, type: string, startDate: Date, endDate: Date, unit?: string, limit?: number, offset?: number): Promise<any>;
     getSessionExpandedMetrics(websiteId: string, type: string, startDate: Date, endDate: Date, limit?: number, offset?: number): Promise<any>;
     getPageviewExpandedMetrics(websiteId: string, type: string, startDate: Date, endDate: Date, limit?: number, offset?: number): Promise<any>;

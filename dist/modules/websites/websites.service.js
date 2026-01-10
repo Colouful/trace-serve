@@ -238,10 +238,14 @@ let WebsitesService = class WebsitesService {
         });
     }
     async canViewWebsite(user, websiteId, shareToken) {
+        const effectiveShareToken = shareToken || user?.shareToken;
+        if (effectiveShareToken?.websiteId === websiteId) {
+            return true;
+        }
         if (!user || !user.userId) {
             return false;
         }
-        return this.permissionsService.canViewWebsite({ id: user.userId, role: user.role, isAdmin: user.isAdmin }, websiteId, shareToken);
+        return this.permissionsService.canViewWebsite({ id: user.userId, role: user.role, isAdmin: user.isAdmin }, websiteId, effectiveShareToken);
     }
     async canViewAllWebsites(user) {
         return this.permissionsService.canViewAllWebsites({

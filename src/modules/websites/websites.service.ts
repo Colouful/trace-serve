@@ -321,6 +321,12 @@ export class WebsitesService {
     websiteId: string,
     shareToken?: { websiteId: string },
   ): Promise<boolean> {
+    // 如果有 shareToken 且匹配，允许访问（即使没有 userId）
+    const effectiveShareToken = shareToken || user?.shareToken;
+    if (effectiveShareToken?.websiteId === websiteId) {
+      return true;
+    }
+
     // 如果 user 为空或没有 userId，则无法查看网站
     if (!user || !user.userId) {
       return false;
@@ -328,7 +334,7 @@ export class WebsitesService {
     return this.permissionsService.canViewWebsite(
       { id: user.userId, role: user.role, isAdmin: user.isAdmin },
       websiteId,
-      shareToken,
+      effectiveShareToken,
     );
   }
 

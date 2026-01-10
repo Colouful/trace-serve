@@ -1331,6 +1331,182 @@ export class WebsitesAnalyticsService {
     return results.map((r: any) => ({ x: r.x, y: Number(r.y) }));
   }
 
+  async getChannelExpandedMetrics(
+    websiteId: string,
+    startDate: Date,
+    endDate: Date,
+    limit: number = 500,
+    offset: number = 0,
+  ) {
+    // 常量定义（与 getChannelMetrics 相同）
+    const SOCIAL_DOMAINS = [
+      'bsky.app',
+      'facebook.com',
+      'fb.com',
+      'ig.com',
+      'instagram.com',
+      'linkedin.',
+      'news.ycombinator.com',
+      'pinterest.',
+      'reddit.',
+      'snapchat.',
+      't.co',
+      'threads.net',
+      'tiktok.',
+      'twitter.com',
+      'x.com',
+    ];
+
+    const SEARCH_DOMAINS = [
+      'baidu.com',
+      'bing.com',
+      'chatgpt.com',
+      'duckduckgo.com',
+      'ecosia.org',
+      'google.',
+      'msn.com',
+      'perplexity.ai',
+      'search.brave.com',
+      'yandex.',
+    ];
+
+    const SHOPPING_DOMAINS = [
+      'alibaba.com',
+      'aliexpress.com',
+      'amazon.',
+      'bestbuy.com',
+      'ebay.com',
+      'etsy.com',
+      'newegg.com',
+      'target.com',
+      'walmart.com',
+    ];
+
+    const EMAIL_DOMAINS = [
+      'gmail.',
+      'hotmail.',
+      'mail.yahoo.',
+      'outlook.',
+      'proton.me',
+      'protonmail.',
+    ];
+
+    const VIDEO_DOMAINS = ['twitch.', 'youtube.'];
+
+    const PAID_AD_PARAMS = [
+      'ad_id=',
+      'aid=',
+      'dclid=',
+      'epik=',
+      'fbclid=',
+      'gclid=',
+      'li_fat_id=',
+      'msclkid=',
+      'ob_click_id=',
+      'pc_id=',
+      'rdt_cid=',
+      'scid=',
+      'ttclid=',
+      'twclid=',
+      'utm_medium=cpc',
+      'utm_medium=paid',
+      'utm_medium=paid_social',
+      'utm_source=google',
+    ];
+
+    // 构建 LIKE 子句辅助函数
+    const buildLikeClause = (column: string, values: string[]): string => {
+      return values
+        .map((val) => `${column} LIKE '%${val.replace(/'/g, "''")}%'`)
+        .join(' OR ');
+    };
+
+    // 使用嵌套子查询结构（兼容更多 MySQL 版本，不使用 WITH 子句）
+    const query = `
+      SELECT
+        name,
+        SUM(c) as pageviews,
+        COUNT(DISTINCT session_id) as visitors,
+        COUNT(DISTINCT visit_id) as visits,
+        SUM(CASE WHEN c = 1 THEN 1 ELSE 0 END) as bounces,
+        SUM(TIMESTAMPDIFF(SECOND, min_time, max_time)) as totaltime
+      FROM (
+        SELECT 
+          CASE
+            WHEN (COALESCE(referrer_domain, '') = '' AND COALESCE(url_query, '') = '') THEN 'direct'
+            WHEN ${buildLikeClause("COALESCE(url_query, '')", PAID_AD_PARAMS)} THEN 'paidAds'
+            WHEN ${buildLikeClause("COALESCE(utm_medium, '')", ['referral', 'app', 'link'])} THEN 'referral'
+            WHEN COALESCE(utm_medium, '') LIKE '%affiliate%' THEN 'affiliate'
+            WHEN COALESCE(utm_medium, '') LIKE '%sms%' OR COALESCE(utm_source, '') LIKE '%sms%' THEN 'sms'
+            WHEN ${buildLikeClause("COALESCE(referrer_domain, '')", SEARCH_DOMAINS)} OR COALESCE(utm_medium, '') LIKE '%organic%' THEN CONCAT(prefix, 'Search')
+            WHEN ${buildLikeClause("COALESCE(referrer_domain, '')", SOCIAL_DOMAINS)} THEN CONCAT(prefix, 'Social')
+            WHEN ${buildLikeClause("COALESCE(referrer_domain, '')", EMAIL_DOMAINS)} OR COALESCE(utm_medium, '') LIKE '%mail%' THEN 'email'
+            WHEN ${buildLikeClause("COALESCE(referrer_domain, '')", SHOPPING_DOMAINS)} OR COALESCE(utm_medium, '') LIKE '%shop%' THEN CONCAT(prefix, 'Shopping')
+            WHEN ${buildLikeClause("COALESCE(referrer_domain, '')", VIDEO_DOMAINS)} OR COALESCE(utm_medium, '') LIKE '%video%' THEN CONCAT(prefix, 'Video')
+            ELSE ''
+          END AS name,
+          session_id,
+          visit_id,
+          c,
+          min_time,
+          max_time
+        FROM (
+          SELECT 
+            CASE 
+              WHEN website_event.utm_medium LIKE 'p%' OR
+                   website_event.utm_medium LIKE '%ppc%' OR
+                   website_event.utm_medium LIKE '%retargeting%' OR
+                   website_event.utm_medium LIKE '%paid%' 
+              THEN 'paid' 
+              ELSE 'organic' 
+            END as prefix,
+            website_event.referrer_domain,
+            website_event.url_query,
+            website_event.utm_medium,
+            website_event.utm_source,
+            website_event.session_id,
+            website_event.visit_id,
+            COUNT(*) as c,
+            MIN(website_event.created_at) as min_time,
+            MAX(website_event.created_at) as max_time
+          FROM website_event
+          WHERE website_event.website_id = ?
+            AND website_event.event_type != ?
+            AND website_event.created_at BETWEEN ? AND ?
+          GROUP BY prefix, 
+            website_event.referrer_domain,
+            website_event.url_query,
+            website_event.utm_medium,
+            website_event.utm_source,
+            website_event.session_id,
+            website_event.visit_id
+        ) AS prefix
+      ) AS channels
+      WHERE name != ''
+      GROUP BY name
+      ORDER BY visitors DESC, visits DESC
+      LIMIT ? OFFSET ?
+    `;
+
+    const results = await this.dataSource.query(query, [
+      websiteId,
+      EVENT_TYPE.CUSTOM_EVENT,
+      startDate,
+      endDate,
+      limit,
+      offset,
+    ]);
+
+    return results.map((r: any) => ({
+      name: r.name,
+      pageviews: Number(r.pageviews) || 0,
+      visitors: Number(r.visitors) || 0,
+      visits: Number(r.visits) || 0,
+      bounces: Number(r.bounces) || 0,
+      totaltime: Number(r.totaltime) || 0,
+    }));
+  }
+
   async getExpandedMetrics(
     websiteId: string,
     type: string,
@@ -1399,6 +1575,16 @@ export class WebsitesAnalyticsService {
       }
     }
 
+    if (type === 'channel') {
+      return this.getChannelExpandedMetrics(
+        websiteId,
+        startDate,
+        endDate,
+        limit,
+        offset,
+      );
+    }
+
     throw new ForbiddenException('Invalid metric type');
   }
 
@@ -1434,7 +1620,8 @@ export class WebsitesAnalyticsService {
     // 构建SQL查询
     // 注意：在SQL中使用数据库字段名（snake_case）
     const countrySelect = includeCountry ? ', session.country as country' : '';
-    const countryGroupBy = includeCountry ? ', session.country' : '';
+    const countryGroupByInner = includeCountry ? ', session.country' : '';
+    const countryGroupByOuter = includeCountry ? ', country' : '';
 
     // 对于language类型，column已经是函数表达式，不需要session.前缀
     const selectColumn = type === 'language' 
@@ -1466,11 +1653,11 @@ export class WebsitesAnalyticsService {
           AND website_event.created_at BETWEEN ? AND ?
           AND website_event.event_type != ?
         GROUP BY ${selectColumn}, website_event.session_id, website_event.visit_id
-        ${countryGroupBy}
+        ${countryGroupByInner}
       ) as t
       WHERE name IS NOT NULL AND name != ''
       GROUP BY name
-      ${countryGroupBy}
+      ${countryGroupByOuter}
       ORDER BY visitors DESC, visits DESC
       LIMIT ? OFFSET ?
     `;
