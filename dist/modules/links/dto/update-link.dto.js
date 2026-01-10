@@ -26,7 +26,7 @@ __decorate([
     (0, swagger_1.ApiProperty)({ description: 'URL', required: false }),
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),
-    (0, class_validator_1.MaxLength)(500),
+    (0, class_validator_1.MaxLength)(2000),
     __metadata("design:type", String)
 ], UpdateLinkDto.prototype, "url", void 0);
 __decorate([

@@ -25,7 +25,7 @@ __decorate([
     __metadata("design:type", String)
 ], Link.prototype, "name", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ type: 'varchar', length: 500 }),
+    (0, typeorm_1.Column)({ type: 'varchar', length: 2000 }),
     __metadata("design:type", String)
 ], Link.prototype, "url", void 0);
 __decorate([

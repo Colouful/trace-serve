@@ -32,7 +32,7 @@ export class EventData {
   @Column({
     name: 'string_value',
     type: 'varchar',
-    length: 500,
+    length: 2000,
     nullable: true,
   })
   stringValue?: string;

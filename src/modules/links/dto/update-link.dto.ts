@@ -11,7 +11,7 @@ export class UpdateLinkDto {
   @ApiProperty({ description: 'URL', required: false })
   @IsOptional()
   @IsString()
-  @MaxLength(500)
+  @MaxLength(2000)
   url?: string;
 
   @ApiProperty({ description: 'Slug（最少8位）', required: false })

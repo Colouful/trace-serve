@@ -36,7 +36,7 @@ __decorate([
     (0, typeorm_1.Column)({
         name: 'string_value',
         type: 'varchar',
-        length: 500,
+        length: 2000,
         nullable: true,
     }),
     __metadata("design:type", String)

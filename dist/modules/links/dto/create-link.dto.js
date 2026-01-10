@@ -28,9 +28,9 @@ __decorate([
     __metadata("design:type", String)
 ], CreateLinkDto.prototype, "name", void 0);
 __decorate([
-    (0, swagger_1.ApiProperty)({ description: 'URL', maxLength: 500 }),
+    (0, swagger_1.ApiProperty)({ description: 'URL', maxLength: 2000 }),
     (0, class_validator_1.IsString)(),
-    (0, class_validator_1.MaxLength)(500),
+    (0, class_validator_1.MaxLength)(2000),
     __metadata("design:type", String)
 ], CreateLinkDto.prototype, "url", void 0);
 __decorate([

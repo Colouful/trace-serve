@@ -12,9 +12,9 @@ export class CreateLinkDto {
   @MaxLength(100)
   name: string;
 
-  @ApiProperty({ description: 'URL', maxLength: 500 })
+  @ApiProperty({ description: 'URL', maxLength: 2000 })
   @IsString()
-  @MaxLength(500)
+  @MaxLength(2000)
   url: string;
 
   @ApiProperty({ description: 'Slug', maxLength: 100 })

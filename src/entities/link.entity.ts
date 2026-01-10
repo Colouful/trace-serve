@@ -24,7 +24,7 @@ export class Link {
   @Column({ type: 'varchar', length: 100 })
   name: string;
 
-  @Column({ type: 'varchar', length: 500 })
+  @Column({ type: 'varchar', length: 2000 })
   url: string;
 
   @Column({ type: 'varchar', length: 100, unique: true })
