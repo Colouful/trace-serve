@@ -39,6 +39,8 @@ import {
   detectOS,
   detectDevice,
 } from '../../common/utils/detect.util';
+import { getGeoIPWithCache } from '../../common/utils/geoip.util';
+import { stripPort } from '../../common/utils/ip.util';
 import { SendEventDto } from './dto/send-event.dto';
 
 @Injectable()
@@ -129,17 +131,111 @@ export class SendService {
     // Get client info
     // Express request.headers is an object, not a Headers API
     const userAgent = payload.userAgent || request.headers['user-agent'] || '';
-    const ip =
-      payload.ip ||
-      (request.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+    console.log(`[GeoIP] payload: ${JSON.stringify(payload)}`);
+
+    // 获取IP地址（多种方式，按优先级）
+    // 优先级：payload.ip > x-forwarded-for > x-real-ip > request.ip > socket.remoteAddress > connection.remoteAddress
+    const payloadIp = payload.ip;
+    const forwardedFor = (request.headers['x-forwarded-for'] as string)
+      ?.split(',')[0]
+      ?.trim();
+    const realIp = request.headers['x-real-ip'] as string;
+    const requestIp = (request as any).ip;
+    const socketRemoteAddress = (request as any).socket?.remoteAddress;
+    const connectionRemoteAddress = (request as any).connection?.remoteAddress;
+
+    // 尝试多个IP来源
+    let ip =
+      payloadIp ||
+      forwardedFor ||
+      realIp ||
+      requestIp ||
+      socketRemoteAddress ||
+      connectionRemoteAddress ||
       '';
+
+    // 处理IPv6映射的IPv4地址格式 (::ffff:127.0.0.1 -> 127.0.0.1)
+    if (ip && ip.startsWith('::ffff:')) {
+      ip = ip.replace('::ffff:', '');
+    }
+
+    // 处理IPv6格式的本地地址 (::1 -> 127.0.0.1)
+    if (ip === '::1') {
+      ip = '127.0.0.1';
+    }
+
+    // 去除端口号（如果有）
+    if (ip) {
+      ip = stripPort(ip);
+    }
+
+    console.log('[GeoIP] ========== IP地理位置解析开始 ==========');
+    console.log(`[GeoIP] 步骤1 - IP地址获取:`);
+    console.log(`  - payload.ip: ${payloadIp || '(空)'}`);
+    console.log(`  - x-forwarded-for: ${forwardedFor || '(空)'}`);
+    console.log(`  - x-real-ip: ${realIp || '(空)'}`);
+    console.log(`  - request.ip: ${requestIp || '(空)'}`);
+    console.log(`  - socket.remoteAddress: ${socketRemoteAddress || '(空)'}`);
+    console.log(
+      `  - connection.remoteAddress: ${connectionRemoteAddress || '(空)'}`,
+    );
+    console.log(`  - 最终使用IP: ${ip || '(未获取到IP)'}`);
+
     // 如果 payload 中没有提供 browser/os/device，则从 userAgent 解析
     const browser = payload.browser || detectBrowser(userAgent);
     const os = payload.os || detectOS(userAgent);
     const device = payload.device || detectDevice(userAgent, screen);
-    const country = null; // TODO: 需要地理位置服务
-    const region = null;
-    const city = null;
+
+    // 解析IP地址获取地理位置信息（支持中国IP）
+    let country: string | null = null;
+    let region: string | null = null;
+    let city: string | null = null;
+
+    if (ip) {
+      try {
+        console.log(`[GeoIP] 步骤2 - 开始解析IP地址: ${ip}`);
+        const geoInfo = await getGeoIPWithCache(ip);
+        country = geoInfo.country || null;
+        region = geoInfo.region || null;
+        city = geoInfo.city || null;
+
+        // 如果解析不到国家，默认使用"CN"
+        if (!country) {
+          country = 'CN';
+          console.log(`[GeoIP] ⚠️  IP ${ip} 解析失败，使用默认值: 中国CN`);
+        }
+
+        // 如果解析不到州/省，默认使用"北京市"
+        if (!region) {
+          region = '北京市';
+          console.log(`[GeoIP] ⚠️  IP ${ip} 州/省解析失败，使用默认值: 北京市`);
+        }
+
+        // 如果解析不到县/市，默认使用"北京市"
+        if (!city) {
+          city = '北京市';
+          console.log(`[GeoIP] ⚠️  IP ${ip} 县/市解析失败，使用默认值: 北京市`);
+        }
+
+        console.log(`[GeoIP] 步骤3 - 解析结果:`);
+        console.log(`  - country: ${country || '(空)'}`);
+        console.log(`  - region: ${region || '(空)'}`);
+        console.log(`  - city: ${city || '(空)'}`);
+
+        if (country) {
+          console.log(
+            `[GeoIP] ✅ IP ${ip} 解析成功: ${country} ${region || ''} ${city || ''}`,
+          );
+        }
+      } catch (error: any) {
+        console.error(`[GeoIP] ❌ IP ${ip} 解析异常:`, error?.message || error);
+        console.error(`[GeoIP] 错误堆栈:`, error?.stack);
+      }
+    } else {
+      console.warn('[GeoIP] ⚠️  未获取到IP地址，无法解析地理位置');
+    }
+
+    console.log(`[GeoIP] ========== IP地理位置解析结束 ==========\n`);
 
     const sessionId = id
       ? uuid(sourceId, id)
@@ -151,6 +247,11 @@ export class SendService {
     });
 
     if (!existingSession) {
+      console.log(`[GeoIP] 创建新Session，保存地理位置信息:`);
+      console.log(`  - country: ${country || '(空)'}`);
+      console.log(`  - region: ${region || '(空)'}`);
+      console.log(`  - city: ${city || '(空)'}`);
+
       const session = this.sessionRepository.create({
         id: sessionId,
         websiteId: sourceId,
@@ -166,6 +267,35 @@ export class SendService {
         createdAt,
       });
       await this.sessionRepository.save(session);
+      console.log(`[GeoIP] ✅ Session已创建并保存地理位置信息`);
+    } else {
+      console.log(`[GeoIP] Session已存在，当前地理位置信息:`);
+      console.log(`  - country: ${existingSession.country || '(空)'}`);
+      console.log(`  - region: ${existingSession.region || '(空)'}`);
+      console.log(`  - city: ${existingSession.city || '(空)'}`);
+
+      // 如果session已存在但地理位置信息为空，尝试更新
+      if (
+        (!existingSession.country || existingSession.country === '未知') &&
+        country
+      ) {
+        console.log(`[GeoIP] 更新Session的地理位置信息:`);
+        console.log(`  - 新country: ${country}`);
+        console.log(`  - 新region: ${region || '(空)'}`);
+        console.log(`  - 新city: ${city || '(空)'}`);
+
+        await this.sessionRepository.update(
+          { id: sessionId, websiteId: sourceId },
+          {
+            country: country || existingSession.country,
+            region: region || existingSession.region,
+            city: city || existingSession.city,
+          },
+        );
+        console.log(`[GeoIP] ✅ Session地理位置信息已更新`);
+      } else {
+        console.log(`[GeoIP] Session已有地理位置信息，无需更新`);
+      }
     }
 
     // Visit info

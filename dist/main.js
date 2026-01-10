@@ -10,15 +10,11 @@ const logging_interceptor_1 = require("./interceptors/logging.interceptor");
 const bodyParser = require("body-parser");
 const swagger_1 = require("@nestjs/swagger");
 const platform_socket_io_1 = require("@nestjs/platform-socket.io");
+const config_1 = require("@nestjs/config");
 async function bootstrap() {
     const app = await core_1.NestFactory.create(app_module_1.AppModule);
+    const configService = app.get(config_1.ConfigService);
     app.useWebSocketAdapter(new platform_socket_io_1.IoAdapter(app));
-    app.enableCors({
-        origin: '*',
-        methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
-        preflightContinue: false,
-        optionsSuccessStatus: 204,
-    });
     app.set('trust proxy', true);
     app.use(bodyParser.json({ limit: '50mb' }));
     app.use(bodyParser.urlencoded({ limit: '50mb', extended: true }));

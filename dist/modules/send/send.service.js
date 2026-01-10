@@ -34,6 +34,8 @@ const EventTypes_1 = require("../../constant/EventTypes");
 const data_util_1 = require("../../common/utils/data.util");
 const url_util_1 = require("../../common/utils/url.util");
 const detect_util_1 = require("../../common/utils/detect.util");
+const geoip_util_1 = require("../../common/utils/geoip.util");
+const ip_util_1 = require("../../common/utils/ip.util");
 let SendService = class SendService {
     constructor(websiteRepository, linkRepository, pixelRepository, sessionRepository, websiteEventRepository, eventDataRepository, sessionDataRepository, revenueRepository, dataSource, jwtService, configService) {
         this.websiteRepository = websiteRepository;
@@ -84,15 +86,82 @@ let SendService = class SendService {
         const sessionSalt = (0, crypto_util_1.hash)((0, date_fns_util_1.startOfMonth)(createdAt).toUTCString());
         const visitSalt = (0, crypto_util_1.hash)((0, date_fns_util_1.startOfHour)(createdAt).toUTCString());
         const userAgent = payload.userAgent || request.headers['user-agent'] || '';
-        const ip = payload.ip ||
-            request.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
+        console.log(`[GeoIP] payload: ${JSON.stringify(payload)}`);
+        const payloadIp = payload.ip;
+        const forwardedFor = request.headers['x-forwarded-for']
+            ?.split(',')[0]
+            ?.trim();
+        const realIp = request.headers['x-real-ip'];
+        const requestIp = request.ip;
+        const socketRemoteAddress = request.socket?.remoteAddress;
+        const connectionRemoteAddress = request.connection?.remoteAddress;
+        let ip = payloadIp ||
+            forwardedFor ||
+            realIp ||
+            requestIp ||
+            socketRemoteAddress ||
+            connectionRemoteAddress ||
             '';
+        if (ip && ip.startsWith('::ffff:')) {
+            ip = ip.replace('::ffff:', '');
+        }
+        if (ip === '::1') {
+            ip = '127.0.0.1';
+        }
+        if (ip) {
+            ip = (0, ip_util_1.stripPort)(ip);
+        }
+        console.log('[GeoIP] ========== IP地理位置解析开始 ==========');
+        console.log(`[GeoIP] 步骤1 - IP地址获取:`);
+        console.log(`  - payload.ip: ${payloadIp || '(空)'}`);
+        console.log(`  - x-forwarded-for: ${forwardedFor || '(空)'}`);
+        console.log(`  - x-real-ip: ${realIp || '(空)'}`);
+        console.log(`  - request.ip: ${requestIp || '(空)'}`);
+        console.log(`  - socket.remoteAddress: ${socketRemoteAddress || '(空)'}`);
+        console.log(`  - connection.remoteAddress: ${connectionRemoteAddress || '(空)'}`);
+        console.log(`  - 最终使用IP: ${ip || '(未获取到IP)'}`);
         const browser = payload.browser || (0, detect_util_1.detectBrowser)(userAgent);
         const os = payload.os || (0, detect_util_1.detectOS)(userAgent);
         const device = payload.device || (0, detect_util_1.detectDevice)(userAgent, screen);
-        const country = null;
-        const region = null;
-        const city = null;
+        let country = null;
+        let region = null;
+        let city = null;
+        if (ip) {
+            try {
+                console.log(`[GeoIP] 步骤2 - 开始解析IP地址: ${ip}`);
+                const geoInfo = await (0, geoip_util_1.getGeoIPWithCache)(ip);
+                country = geoInfo.country || null;
+                region = geoInfo.region || null;
+                city = geoInfo.city || null;
+                if (!country) {
+                    country = 'CN';
+                    console.log(`[GeoIP] ⚠️  IP ${ip} 解析失败，使用默认值: 中国CN`);
+                }
+                if (!region) {
+                    region = '北京市';
+                    console.log(`[GeoIP] ⚠️  IP ${ip} 州/省解析失败，使用默认值: 北京市`);
+                }
+                if (!city) {
+                    city = '北京市';
+                    console.log(`[GeoIP] ⚠️  IP ${ip} 县/市解析失败，使用默认值: 北京市`);
+                }
+                console.log(`[GeoIP] 步骤3 - 解析结果:`);
+                console.log(`  - country: ${country || '(空)'}`);
+                console.log(`  - region: ${region || '(空)'}`);
+                console.log(`  - city: ${city || '(空)'}`);
+                if (country) {
+                    console.log(`[GeoIP] ✅ IP ${ip} 解析成功: ${country} ${region || ''} ${city || ''}`);
+                }
+            }
+            catch (error) {
+                console.error(`[GeoIP] ❌ IP ${ip} 解析异常:`, error?.message || error);
+                console.error(`[GeoIP] 错误堆栈:`, error?.stack);
+            }
+        }
+        else {
+            console.warn('[GeoIP] ⚠️  未获取到IP地址，无法解析地理位置');
+        }
+        console.log(`[GeoIP] ========== IP地理位置解析结束 ==========\n`);
         const sessionId = id
             ? (0, uuid_util_1.uuid)(sourceId, id)
             : (0, uuid_util_1.uuid)(sourceId, ip, userAgent, sessionSalt);
@@ -100,6 +169,10 @@ let SendService = class SendService {
             where: { id: sessionId, websiteId: sourceId },
         });
         if (!existingSession) {
+            console.log(`[GeoIP] 创建新Session，保存地理位置信息:`);
+            console.log(`  - country: ${country || '(空)'}`);
+            console.log(`  - region: ${region || '(空)'}`);
+            console.log(`  - city: ${city || '(空)'}`);
             const session = this.sessionRepository.create({
                 id: sessionId,
                 websiteId: sourceId,
@@ -115,6 +188,29 @@ let SendService = class SendService {
                 createdAt,
             });
             await this.sessionRepository.save(session);
+            console.log(`[GeoIP] ✅ Session已创建并保存地理位置信息`);
+        }
+        else {
+            console.log(`[GeoIP] Session已存在，当前地理位置信息:`);
+            console.log(`  - country: ${existingSession.country || '(空)'}`);
+            console.log(`  - region: ${existingSession.region || '(空)'}`);
+            console.log(`  - city: ${existingSession.city || '(空)'}`);
+            if ((!existingSession.country || existingSession.country === '未知') &&
+                country) {
+                console.log(`[GeoIP] 更新Session的地理位置信息:`);
+                console.log(`  - 新country: ${country}`);
+                console.log(`  - 新region: ${region || '(空)'}`);
+                console.log(`  - 新city: ${city || '(空)'}`);
+                await this.sessionRepository.update({ id: sessionId, websiteId: sourceId }, {
+                    country: country || existingSession.country,
+                    region: region || existingSession.region,
+                    city: city || existingSession.city,
+                });
+                console.log(`[GeoIP] ✅ Session地理位置信息已更新`);
+            }
+            else {
+                console.log(`[GeoIP] Session已有地理位置信息，无需更新`);
+            }
         }
         let visitId = (0, uuid_util_1.uuid)(sessionId, visitSalt);
         let iat = now;
