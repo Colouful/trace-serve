@@ -4,7 +4,7 @@ import {
   ExceptionFilter,
   HttpException,
 } from '@nestjs/common';
-import * as moment from 'moment';
+import moment from 'moment';
 import { getStatusMessage } from '../../constant/StatusCodes';
 
 @Catch(HttpException)

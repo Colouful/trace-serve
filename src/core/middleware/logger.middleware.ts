@@ -4,7 +4,7 @@
 
 import { Injectable, NestMiddleware } from '@nestjs/common';
 import { Request, Response } from 'express';
-import * as moment from 'moment';
+import moment from 'moment';
 
 const timestamp = moment().format('YYYY-MM-DD HH:mm:ss');
 @Injectable()
