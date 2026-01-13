@@ -234,8 +234,6 @@ export class SendService {
       console.warn('[GeoIP] ⚠️  未获取到IP地址，无法解析地理位置');
     }
 
-    console.log(`[GeoIP] ========== IP地理位置解析结束 ==========\n`);
-
     const sessionId = id
       ? uuid(sourceId, id)
       : uuid(sourceId, ip, userAgent, sessionSalt);

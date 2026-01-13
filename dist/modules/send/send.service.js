@@ -143,7 +143,6 @@ let SendService = class SendService {
         else {
             console.warn('[GeoIP] ⚠️  未获取到IP地址，无法解析地理位置');
         }
-        console.log(`[GeoIP] ========== IP地理位置解析结束 ==========\n`);
         const sessionId = id
             ? (0, uuid_util_1.uuid)(sourceId, id)
             : (0, uuid_util_1.uuid)(sourceId, ip, userAgent, sessionSalt);
