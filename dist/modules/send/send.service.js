@@ -131,17 +131,9 @@ let SendService = class SendService {
                 if (!city) {
                     city = '北京市';
                 }
-                if (country) {
-                    console.log(`[GeoIP] ✅ IP ${ip} 解析成功: ${country} ${region || ''} ${city || ''}`);
-                }
             }
             catch (error) {
-                console.error(`[GeoIP] ❌ IP ${ip} 解析异常:`, error?.message || error);
-                console.error(`[GeoIP] 错误堆栈:`, error?.stack);
             }
-        }
-        else {
-            console.warn('[GeoIP] ⚠️  未获取到IP地址，无法解析地理位置');
         }
         const sessionId = id
             ? (0, uuid_util_1.uuid)(sourceId, id)
@@ -150,10 +142,6 @@ let SendService = class SendService {
             where: { id: sessionId, websiteId: sourceId },
         });
         if (!existingSession) {
-            console.log(`[GeoIP] 创建新Session，保存地理位置信息:`);
-            console.log(`  - country: ${country || '(空)'}`);
-            console.log(`  - region: ${region || '(空)'}`);
-            console.log(`  - city: ${city || '(空)'}`);
             const session = this.sessionRepository.create({
                 id: sessionId,
                 websiteId: sourceId,
@@ -169,28 +157,15 @@ let SendService = class SendService {
                 createdAt,
             });
             await this.sessionRepository.save(session);
-            console.log(`[GeoIP] ✅ Session已创建并保存地理位置信息`);
         }
         else {
-            console.log(`[GeoIP] Session已存在，当前地理位置信息:`);
-            console.log(`  - country: ${existingSession.country || '(空)'}`);
-            console.log(`  - region: ${existingSession.region || '(空)'}`);
-            console.log(`  - city: ${existingSession.city || '(空)'}`);
             if ((!existingSession.country || existingSession.country === '未知') &&
                 country) {
-                console.log(`[GeoIP] 更新Session的地理位置信息:`);
-                console.log(`  - 新country: ${country}`);
-                console.log(`  - 新region: ${region || '(空)'}`);
-                console.log(`  - 新city: ${city || '(空)'}`);
                 await this.sessionRepository.update({ id: sessionId, websiteId: sourceId }, {
                     country: country || existingSession.country,
                     region: region || existingSession.region,
                     city: city || existingSession.city,
                 });
-                console.log(`[GeoIP] ✅ Session地理位置信息已更新`);
-            }
-            else {
-                console.log(`[GeoIP] Session已有地理位置信息，无需更新`);
             }
         }
         let visitId = (0, uuid_util_1.uuid)(sessionId, visitSalt);
