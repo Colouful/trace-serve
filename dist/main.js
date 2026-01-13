@@ -70,13 +70,21 @@ async function bootstrap() {
         stopAtFirstError: false,
         disableErrorMessages: false,
     }));
-    const config = new swagger_1.DocumentBuilder()
-        .setTitle('Trace Pilot API')
-        .setDescription('Trace Pilot API documentation')
-        .setVersion('1.0')
-        .build();
-    const document = swagger_1.SwaggerModule.createDocument(app, config);
-    swagger_1.SwaggerModule.setup('api', app, document);
+    const enableSwagger = configService.get('ENABLE_SWAGGER', 'true').toLowerCase() ===
+        'true';
+    if (enableSwagger) {
+        const config = new swagger_1.DocumentBuilder()
+            .setTitle('Trace Pilot API')
+            .setDescription('Trace Pilot API documentation')
+            .setVersion('1.0')
+            .build();
+        const document = swagger_1.SwaggerModule.createDocument(app, config);
+        swagger_1.SwaggerModule.setup('api-docs', app, document);
+        console.log('Swagger 文档已启用，访问地址: /api-docs');
+    }
+    else {
+        console.log('Swagger 文档已禁用');
+    }
     await app.listen(ServerListen_1.PORT);
 }
 bootstrap();

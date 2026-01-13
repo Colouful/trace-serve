@@ -20,7 +20,7 @@ export const TOKEN_AUTOMATIC_RENEWAL_IGNORE_LIST: Array<string> = [
 export const JWT_IGNORE_LIST: Array<string> = [
   '/api/auth/login', // 登录
   // '/api/auth/verify', // 验证token - 移除！这个接口需要认证，不应该跳过 JWT 检查
-  '/api/config', // 配置接口
+  // '/api/config', // 配置接口 - 已移除！该接口需要认证才能访问，前端项目可通过携带 token 访问
   '/api/heartbeat', // 心跳接口
   '/api/send', // 数据上报接口
   '/api/share/:shareId', // 分享接口（通过 shareToken 验证）

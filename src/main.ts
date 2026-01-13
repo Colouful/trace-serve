@@ -51,13 +51,23 @@ async function bootstrap() {
     }),
   );
 
-  const config = new DocumentBuilder()
-    .setTitle('Trace Pilot API')
-    .setDescription('Trace Pilot API documentation')
-    .setVersion('1.0')
-    .build();
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api', app, document);
+  // Swagger 配置：通过环境变量控制是否启用
+  const enableSwagger =
+    configService.get<string>('ENABLE_SWAGGER', 'true').toLowerCase() ===
+    'true';
+  if (enableSwagger) {
+    const config = new DocumentBuilder()
+      .setTitle('Trace Pilot API')
+      .setDescription('Trace Pilot API documentation')
+      .setVersion('1.0')
+      .build();
+    const document = SwaggerModule.createDocument(app, config);
+    // Swagger 路径设置为 'api-docs'，避免与全局前缀 'api' 冲突
+    SwaggerModule.setup('api-docs', app, document);
+    console.log('Swagger 文档已启用，访问地址: /api-docs');
+  } else {
+    console.log('Swagger 文档已禁用');
+  }
 
   await app.listen(PORT);
 }

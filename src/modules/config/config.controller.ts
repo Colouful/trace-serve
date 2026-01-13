@@ -1,9 +1,11 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
+import { JwtAuthGuard } from '../../core/guard/jwt.guard';
 
 @ApiTags('配置')
 @Controller('config')
+@UseGuards(JwtAuthGuard)
 export class ConfigController {
   constructor(private configService: ConfigService) {}
 

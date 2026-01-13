@@ -18,7 +18,7 @@ let AppController = class AppController {
         this.appService = appService;
     }
     getHello() {
-        return this.appService.getHello();
+        throw new common_1.ForbiddenException('禁止访问');
     }
     health() {
         return {
@@ -29,11 +29,11 @@ let AppController = class AppController {
 };
 exports.AppController = AppController;
 __decorate([
-    (0, swagger_1.ApiOperation)({ summary: 'Health check endpoint' }),
+    (0, swagger_1.ApiOperation)({ summary: 'Root endpoint - 禁止访问' }),
     (0, common_1.Get)(),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", []),
-    __metadata("design:returntype", String)
+    __metadata("design:returntype", void 0)
 ], AppController.prototype, "getHello", null);
 __decorate([
     (0, swagger_1.ApiOperation)({ summary: 'Health check endpoint' }),

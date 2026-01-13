@@ -13,6 +13,7 @@ exports.ConfigController = void 0;
 const common_1 = require("@nestjs/common");
 const swagger_1 = require("@nestjs/swagger");
 const config_1 = require("@nestjs/config");
+const jwt_guard_1 = require("../../core/guard/jwt.guard");
 let ConfigController = class ConfigController {
     constructor(configService) {
         this.configService = configService;
@@ -41,6 +42,7 @@ __decorate([
 exports.ConfigController = ConfigController = __decorate([
     (0, swagger_1.ApiTags)('配置'),
     (0, common_1.Controller)('config'),
+    (0, common_1.UseGuards)(jwt_guard_1.JwtAuthGuard),
     __metadata("design:paramtypes", [config_1.ConfigService])
 ], ConfigController);
 //# sourceMappingURL=config.controller.js.map
