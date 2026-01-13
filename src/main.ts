@@ -21,6 +21,15 @@ async function bootstrap() {
 
   app.set('trust proxy', true);
 
+  // 启用 CORS 配置（参考原项目 umami 的配置）
+  app.enableCors({
+    origin: '*', // 允许所有来源，参考原项目的配置
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: '*',
+    credentials: false,
+    maxAge: 86400, // 24小时，参考原项目的 CORS_MAX_AGE
+  });
+
   // bodyParser配置（在CORS之后）
   app.use(bodyParser.json({ limit: '50mb' }));
   app.use(bodyParser.urlencoded({ limit: '50mb', extended: true }));

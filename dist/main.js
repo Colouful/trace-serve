@@ -49,6 +49,13 @@ async function bootstrap() {
     const configService = app.get(config_1.ConfigService);
     app.useWebSocketAdapter(new platform_socket_io_1.IoAdapter(app));
     app.set('trust proxy', true);
+    app.enableCors({
+        origin: '*',
+        methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+        allowedHeaders: '*',
+        credentials: false,
+        maxAge: 86400,
+    });
     app.use(bodyParser.json({ limit: '50mb' }));
     app.use(bodyParser.urlencoded({ limit: '50mb', extended: true }));
     app.setGlobalPrefix('api');
