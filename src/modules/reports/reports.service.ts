@@ -266,20 +266,29 @@ export class ReportsService {
   ) {
     const { startDate, endDate, steps, startStep, endStep } = parameters;
 
-    // 构建过滤条件
+    // 构建过滤条件（使用 e1 作为表别名，因为子查询中使用的是 e1）
     let filterConditions = '';
     const filterParams: any[] = [];
 
     if (filters.path) {
-      filterConditions += ' AND website_event.url_path LIKE ?';
-      filterParams.push(`%${filters.path}%`);
+      // 处理 eq. 前缀，支持精确匹配
+      let pathValue = filters.path;
+      let pathOperator = 'LIKE';
+      if (pathValue.startsWith('eq.')) {
+        pathValue = pathValue.substring(3);
+        pathOperator = '=';
+      } else {
+        pathValue = `%${pathValue}%`;
+      }
+      filterConditions += ` AND e1.url_path ${pathOperator} ?`;
+      filterParams.push(pathValue);
     }
     if (filters.referrer) {
-      filterConditions += ' AND website_event.referrer_domain LIKE ?';
+      filterConditions += ' AND e1.referrer_domain LIKE ?';
       filterParams.push(`%${filters.referrer}%`);
     }
     if (filters.title) {
-      filterConditions += ' AND website_event.page_title LIKE ?';
+      filterConditions += ' AND e1.page_title LIKE ?';
       filterParams.push(`%${filters.title}%`);
     }
     if (filters.country) {
@@ -303,7 +312,7 @@ export class ReportsService {
     const needJoinSession =
       filters.country || filters.browser || filters.os || filters.device;
     const joinSessionClause = needJoinSession
-      ? 'LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
+      ? 'LEFT JOIN session ON session.session_id = e1.session_id AND session.website_id = e1.website_id'
       : '';
 
     // 构建 SELECT 子句，为每个步骤创建字段
