@@ -13,6 +13,7 @@ const app_service_1 = require("./app.service");
 const typeorm_1 = require("@nestjs/typeorm");
 const core_1 = require("@nestjs/core");
 const throttler_1 = require("@nestjs/throttler");
+const jwt_guard_1 = require("./core/guard/jwt.guard");
 const schedule_1 = require("@nestjs/schedule");
 const logger_middleware_1 = require("./core/middleware/logger.middleware");
 const config_1 = require("@nestjs/config");
@@ -115,6 +116,10 @@ exports.AppModule = AppModule = __decorate([
             {
                 provide: core_1.APP_GUARD,
                 useClass: throttler_1.ThrottlerGuard,
+            },
+            {
+                provide: core_1.APP_GUARD,
+                useClass: jwt_guard_1.JwtAuthGuard,
             },
         ],
     })

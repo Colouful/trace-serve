@@ -64,29 +64,55 @@ let JwtAuthGuard = JwtAuthGuard_1 = class JwtAuthGuard extends (0, passport_1.Au
     getRequest(context) {
         const ctx = context.switchToHttp();
         const request = ctx.getRequest();
-        this.requestUrl = request.url;
-        this.request = request;
+        if (!this.requestUrl) {
+            this.requestUrl = request.url;
+            this.request = request;
+        }
         return request;
     }
     canActivate(context) {
+        const ctx = context.switchToHttp();
+        const request = ctx.getRequest();
+        this.requestUrl = request.url;
+        this.request = request;
+        let url = this.requestUrl.split('?')[0];
+        url = url.endsWith('/') && url.length > 1 ? url.slice(0, -1) : url;
         const isPublic = this.reflector.getAllAndOverride(public_decorator_1.IS_PUBLIC_KEY, [
             context.getHandler(),
             context.getClass(),
         ]);
         if (isPublic) {
+            this.logger.log(`[JwtAuthGuard] Public route detected, skipping JWT auth: ${url}`);
             return true;
         }
+        if (ApiWriteList.JWT_IGNORE_LIST.includes(url)) {
+            this.logger.log(`[JwtAuthGuard] URL in ignore list, skipping JWT auth: ${url}`);
+            return true;
+        }
+        const shouldSkip = ApiWriteList.JWT_IGNORE_LIST.some((ignorePath) => {
+            const pattern = ignorePath.replace(/:[^/]+/g, '[^/]+');
+            const regex = new RegExp(`^${pattern}$`);
+            return regex.test(url);
+        });
+        if (shouldSkip) {
+            this.logger.log(`[JwtAuthGuard] URL matches ignore pattern, skipping JWT auth: ${url}`);
+            return true;
+        }
+        this.logger.debug(`[JwtAuthGuard] JWT authentication required for: ${url}`);
         return super.canActivate(context);
     }
     handleRequest(err, user, info, context) {
+        let url = this.requestUrl.split('?')[0];
+        url = url.endsWith('/') && url.length > 1 ? url.slice(0, -1) : url;
         if (context) {
             const isPublic = this.reflector.getAllAndOverride(public_decorator_1.IS_PUBLIC_KEY, [context.getHandler(), context.getClass()]);
             if (isPublic) {
+                this.logger.log(`[JwtAuthGuard] Public route in handleRequest, returning empty user: ${url}`);
                 return {};
             }
         }
-        const url = this.requestUrl.split('?')[0];
         if (ApiWriteList.JWT_IGNORE_LIST.includes(url)) {
+            this.logger.log(`[JwtAuthGuard] URL in ignore list (handleRequest), returning empty user: ${url}`);
             return {};
         }
         const shouldSkip = ApiWriteList.JWT_IGNORE_LIST.some((ignorePath) => {
@@ -95,6 +121,7 @@ let JwtAuthGuard = JwtAuthGuard_1 = class JwtAuthGuard extends (0, passport_1.Au
             return regex.test(url);
         });
         if (shouldSkip) {
+            this.logger.log(`[JwtAuthGuard] URL matches ignore pattern (handleRequest), returning empty user: ${url}`);
             return {};
         }
         let shareToken = null;

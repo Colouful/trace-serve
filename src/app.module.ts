@@ -4,6 +4,7 @@ import { AppService } from './app.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { APP_GUARD, APP_FILTER } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { JwtAuthGuard } from './core/guard/jwt.guard';
 import { ScheduleModule } from '@nestjs/schedule';
 import { LoggerMiddleware } from 'src/core/middleware/logger.middleware';
 import { ConfigService, ConfigModule } from '@nestjs/config';
@@ -101,6 +102,10 @@ if (SPEED_ENV === 'prod') {
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: JwtAuthGuard,
     },
   ],
 })

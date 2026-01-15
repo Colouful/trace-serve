@@ -56,8 +56,13 @@ export class HttpExceptionFilter implements ExceptionFilter {
     };
 
     // 修改响应状态码为200， 但响应体包含错误信息
+    // 对于400和401状态码，统一返回200，但响应体包含错误信息
+    // 特别处理登录接口的401错误，也返回200状态码
+    const isLoginPath = request.url === '/api/auth/login' || request.url.startsWith('/api/auth/login?');
+    const shouldReturn200 = status === 400 || (status === 401 && isLoginPath);
+    
     response
-      .status(status === 400 ? 200 : status)
+      .status(shouldReturn200 ? 200 : status)
       .header('Content-Type', 'application/json; charset=utf-8')
       .json(errorResponse);
   }

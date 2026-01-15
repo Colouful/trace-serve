@@ -33,12 +33,25 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
   getRequest(context: ExecutionContext) {
     const ctx = context.switchToHttp();
     const request = ctx.getRequest();
-    this.requestUrl = request.url;
-    this.request = request;
+    // 如果还没有设置，则设置请求信息
+    if (!this.requestUrl) {
+      this.requestUrl = request.url;
+      this.request = request;
+    }
     return request;
   }
 
   canActivate(context: ExecutionContext): boolean | Promise<boolean> {
+    // 先获取请求URL，用于检查白名单
+    const ctx = context.switchToHttp();
+    const request = ctx.getRequest();
+    this.requestUrl = request.url;
+    this.request = request;
+    
+    // 规范化URL：移除查询参数和尾部斜杠
+    let url = this.requestUrl.split('?')[0];
+    url = url.endsWith('/') && url.length > 1 ? url.slice(0, -1) : url;
+    
     // 检查是否有 @Public() 装饰器
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),
@@ -46,9 +59,30 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     ]);
 
     if (isPublic) {
+      this.logger.log(`[JwtAuthGuard] Public route detected, skipping JWT auth: ${url}`);
+      // 对于公开路由，直接返回 true，不执行 JWT 验证
       return true;
     }
 
+    // 检查URL是否在白名单中（精确匹配）
+    if (ApiWriteList.JWT_IGNORE_LIST.includes(url)) {
+      this.logger.log(`[JwtAuthGuard] URL in ignore list, skipping JWT auth: ${url}`);
+      return true;
+    }
+
+    // 检查路径参数匹配（例如 /api/share/:shareId 匹配 /api/share/xxx）
+    const shouldSkip = ApiWriteList.JWT_IGNORE_LIST.some((ignorePath) => {
+      const pattern = ignorePath.replace(/:[^/]+/g, '[^/]+');
+      const regex = new RegExp(`^${pattern}$`);
+      return regex.test(url);
+    });
+
+    if (shouldSkip) {
+      this.logger.log(`[JwtAuthGuard] URL matches ignore pattern, skipping JWT auth: ${url}`);
+      return true;
+    }
+
+    this.logger.debug(`[JwtAuthGuard] JWT authentication required for: ${url}`);
     return super.canActivate(context) as boolean | Promise<boolean>;
   }
 
@@ -58,6 +92,10 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     info: any,
     context?: ExecutionContext,
   ): User {
+    // 规范化URL：移除查询参数和尾部斜杠
+    let url = this.requestUrl.split('?')[0];
+    url = url.endsWith('/') && url.length > 1 ? url.slice(0, -1) : url;
+    
     // 检查是否有 @Public() 装饰器
     if (context) {
       const isPublic = this.reflector.getAllAndOverride<boolean>(
@@ -66,16 +104,16 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
       );
 
       if (isPublic) {
+        this.logger.log(`[JwtAuthGuard] Public route in handleRequest, returning empty user: ${url}`);
+        // 对于公开路由，返回空对象，不进行 JWT 验证
         return {} as User;
       }
     }
 
     // 判断：当前接口是否需要跳过全局JWT鉴权守卫
-    // 为了放置接口后面带url参数，我们处理一下，根据?分割，拿到第一个
-    const url = this.requestUrl.split('?')[0];
-
     // 检查精确匹配
     if (ApiWriteList.JWT_IGNORE_LIST.includes(url)) {
+      this.logger.log(`[JwtAuthGuard] URL in ignore list (handleRequest), returning empty user: ${url}`);
       return {} as User;
     }
 
@@ -88,6 +126,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     });
 
     if (shouldSkip) {
+      this.logger.log(`[JwtAuthGuard] URL matches ignore pattern (handleRequest), returning empty user: ${url}`);
       return {} as User;
     }
 
