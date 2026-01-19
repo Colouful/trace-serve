@@ -43,16 +43,28 @@ function initMaxMindDB() {
     if (dbPath && fs.existsSync(dbPath)) {
         return dbPath;
     }
-    const possiblePaths = [
-        process.env.GEOIP_DB_PATH,
-        path.join(process.cwd(), 'data', 'GeoLite2-City.mmdb'),
-        path.join(process.cwd(), 'GeoLite2-City.mmdb'),
-        path.join(__dirname, '../../data/GeoLite2-City.mmdb'),
-        path.join(__dirname, '../../../GeoLite2-City.mmdb'),
-    ];
-    for (const dbPathOption of possiblePaths) {
+    const speedEnv = process.env.SPEED_ENV || 'dev';
+    const isProduction = speedEnv === 'prod' || speedEnv === 'pre';
+    const isDevelopment = speedEnv === 'dev' || speedEnv === 'local';
+    const possiblePaths = [];
+    if (process.env.GEOIP_DB_PATH) {
+        possiblePaths.push(process.env.GEOIP_DB_PATH);
+    }
+    if (isProduction) {
+        possiblePaths.push(path.join(process.cwd(), 'dist', 'data', 'GeoLite2-City.mmdb'), path.join(__dirname, '../../data/GeoLite2-City.mmdb'));
+    }
+    else if (isDevelopment) {
+        possiblePaths.push(path.join(process.cwd(), 'data', 'GeoLite2-City.mmdb'), path.join(process.cwd(), 'GeoLite2-City.mmdb'));
+    }
+    possiblePaths.push(path.join(process.cwd(), 'dist', 'data', 'GeoLite2-City.mmdb'), path.join(process.cwd(), 'data', 'GeoLite2-City.mmdb'), path.join(process.cwd(), 'GeoLite2-City.mmdb'), path.join(__dirname, '../../data/GeoLite2-City.mmdb'), path.join(__dirname, '../../../data/GeoLite2-City.mmdb'), path.join(__dirname, '../../../GeoLite2-City.mmdb'));
+    const uniquePaths = Array.from(new Set(possiblePaths.filter(Boolean)));
+    console.log(`[GeoIP-MaxMind] 环境: ${speedEnv} (${isProduction ? '生产/预发' : '开发'})`);
+    console.log('[GeoIP-MaxMind] 查找数据库文件，尝试路径:');
+    for (const dbPathOption of uniquePaths) {
+        console.log(`  - ${dbPathOption}`);
         if (dbPathOption && fs.existsSync(dbPathOption)) {
             dbPath = dbPathOption;
+            console.log(`[GeoIP-MaxMind] ✅ 找到数据库文件: ${dbPath}`);
             return dbPath;
         }
     }

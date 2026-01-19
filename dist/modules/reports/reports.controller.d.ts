@@ -17,11 +17,6 @@ export declare class ReportsController {
         pageSize: number;
     }>;
     create(createReportDto: CreateReportDto, user?: any): Promise<import("../../entities").Report>;
-    findOne(reportId: string, user?: any): Promise<import("../../entities").Report>;
-    update(reportId: string, updateReportDto: UpdateReportDto, user?: any): Promise<import("../../entities").Report>;
-    remove(reportId: string, user?: any): Promise<{
-        success: boolean;
-    }>;
     getBreakdown(breakdownDto: BreakdownRequestDto, user?: any): Promise<any>;
     getJourney(reportDto: JourneyRequestDto, user?: any): Promise<any>;
     getAttribution(reportDto: BreakdownRequestDto, user?: any): Promise<any[]>;
@@ -49,4 +44,10 @@ export declare class ReportsController {
     }>;
     getUtm(reportDto: BreakdownRequestDto, user?: any): Promise<Record<string, any[]>>;
     getRetention(reportDto: BreakdownRequestDto, user?: any): Promise<any>;
+    findOne(reportId: string, user?: any): Promise<import("../../entities").Report>;
+    update(reportId: string, updateReportDto: UpdateReportDto, user?: any): Promise<import("../../entities").Report>;
+    updateByPost(reportId: string, updateReportDto: UpdateReportDto, user?: any): Promise<import("../../entities").Report>;
+    remove(reportId: string, user?: any): Promise<{
+        success: boolean;
+    }>;
 }

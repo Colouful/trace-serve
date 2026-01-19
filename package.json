@@ -6,7 +6,8 @@
   "private": true,
   "license": "",
   "scripts": {
-    "build": "nest build",
+    "build": "nest build && npm run copy:geoip",
+    "copy:geoip": "mkdir -p dist/data && (cp data/GeoLite2-City.mmdb dist/data/ && echo '✅ GeoLite2-City.mmdb copied to dist/data/' || echo '⚠️  Warning: GeoLite2-City.mmdb not found, skipping copy')",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
     "start:debug": "nest start --debug --watch",

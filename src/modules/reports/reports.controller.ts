@@ -83,54 +83,7 @@ export class ReportsController {
     return this.reportsService.create(createReportDto, user.userId);
   }
 
-  @ApiOperation({ summary: '获取单个报告' })
-  @Get(':reportId')
-  async findOne(
-    @Param('reportId') reportId: string,
-    @CurrentUser() user?: any,
-  ) {
-    const report = await this.reportsService.findOne(reportId);
-
-    if (!(await this.websitesService.canViewWebsite(user, report.websiteId))) {
-      throw new ForbiddenException();
-    }
-
-    return report;
-  }
-
-  @ApiOperation({ summary: '更新报告' })
-  @Put(':reportId')
-  async update(
-    @Param('reportId') reportId: string,
-    @Body() updateReportDto: UpdateReportDto,
-    @CurrentUser() user?: any,
-  ) {
-    const report = await this.reportsService.findOne(reportId);
-
-    if (
-      !(await this.websitesService.canUpdateWebsite(user, report.websiteId))
-    ) {
-      throw new ForbiddenException();
-    }
-
-    return this.reportsService.update(reportId, updateReportDto);
-  }
-
-  @ApiOperation({ summary: '删除报告' })
-  @Delete(':reportId')
-  async remove(@Param('reportId') reportId: string, @CurrentUser() user?: any) {
-    const report = await this.reportsService.findOne(reportId);
-
-    if (
-      !(await this.websitesService.canDeleteWebsite(user, report.websiteId))
-    ) {
-      throw new ForbiddenException();
-    }
-
-    await this.reportsService.remove(reportId);
-    return { success: true };
-  }
-
+  // 固定路径路由必须在参数路由之前定义，避免路由冲突
   @ApiOperation({ summary: '获取分解报告数据' })
   @Post('breakdown')
   async getBreakdown(
@@ -280,5 +233,76 @@ export class ReportsController {
     );
 
     return result;
+  }
+
+  @ApiOperation({ summary: '获取单个报告' })
+  @Get(':reportId')
+  async findOne(
+    @Param('reportId') reportId: string,
+    @CurrentUser() user?: any,
+  ) {
+    const report = await this.reportsService.findOne(reportId);
+
+    if (!(await this.websitesService.canViewWebsite(user, report.websiteId))) {
+      throw new ForbiddenException();
+    }
+
+    return report;
+  }
+
+  @ApiOperation({ summary: '更新报告' })
+  @Put(':reportId')
+  async update(
+    @Param('reportId') reportId: string,
+    @Body() updateReportDto: UpdateReportDto,
+    @CurrentUser() user?: any,
+  ) {
+    const report = await this.reportsService.findOne(reportId);
+
+    if (
+      !(await this.websitesService.canUpdateWebsite(user, report.websiteId))
+    ) {
+      throw new ForbiddenException();
+    }
+
+    return this.reportsService.update(reportId, updateReportDto);
+  }
+
+  @ApiOperation({ summary: '更新报告（POST方法，兼容原项目）' })
+  @Post(':reportId')
+  async updateByPost(
+    @Param('reportId') reportId: string,
+    @Body() updateReportDto: UpdateReportDto,
+    @CurrentUser() user?: any,
+  ) {
+    const report = await this.reportsService.findOne(reportId);
+
+    if (!report) {
+      throw new ForbiddenException('报告不存在');
+    }
+
+    // 使用body中的websiteId（如果提供）或report的websiteId进行权限验证
+    const websiteId = updateReportDto.websiteId || report.websiteId;
+
+    if (!(await this.websitesService.canUpdateWebsite(user, websiteId))) {
+      throw new ForbiddenException();
+    }
+
+    return this.reportsService.update(reportId, updateReportDto);
+  }
+
+  @ApiOperation({ summary: '删除报告' })
+  @Delete(':reportId')
+  async remove(@Param('reportId') reportId: string, @CurrentUser() user?: any) {
+    const report = await this.reportsService.findOne(reportId);
+
+    if (
+      !(await this.websitesService.canDeleteWebsite(user, report.websiteId))
+    ) {
+      throw new ForbiddenException();
+    }
+
+    await this.reportsService.remove(reportId);
+    return { success: true };
   }
 }

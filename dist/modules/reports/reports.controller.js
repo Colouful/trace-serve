@@ -42,28 +42,6 @@ let ReportsController = class ReportsController {
         }
         return this.reportsService.create(createReportDto, user.userId);
     }
-    async findOne(reportId, user) {
-        const report = await this.reportsService.findOne(reportId);
-        if (!(await this.websitesService.canViewWebsite(user, report.websiteId))) {
-            throw new common_1.ForbiddenException();
-        }
-        return report;
-    }
-    async update(reportId, updateReportDto, user) {
-        const report = await this.reportsService.findOne(reportId);
-        if (!(await this.websitesService.canUpdateWebsite(user, report.websiteId))) {
-            throw new common_1.ForbiddenException();
-        }
-        return this.reportsService.update(reportId, updateReportDto);
-    }
-    async remove(reportId, user) {
-        const report = await this.reportsService.findOne(reportId);
-        if (!(await this.websitesService.canDeleteWebsite(user, report.websiteId))) {
-            throw new common_1.ForbiddenException();
-        }
-        await this.reportsService.remove(reportId);
-        return { success: true };
-    }
     async getBreakdown(breakdownDto, user) {
         if (!(await this.websitesService.canViewWebsite(user, breakdownDto.websiteId))) {
             throw new common_1.ForbiddenException();
@@ -113,6 +91,39 @@ let ReportsController = class ReportsController {
         const result = await this.reportsService.getRetention(reportDto.websiteId, reportDto.parameters, reportDto.filters || {});
         return result;
     }
+    async findOne(reportId, user) {
+        const report = await this.reportsService.findOne(reportId);
+        if (!(await this.websitesService.canViewWebsite(user, report.websiteId))) {
+            throw new common_1.ForbiddenException();
+        }
+        return report;
+    }
+    async update(reportId, updateReportDto, user) {
+        const report = await this.reportsService.findOne(reportId);
+        if (!(await this.websitesService.canUpdateWebsite(user, report.websiteId))) {
+            throw new common_1.ForbiddenException();
+        }
+        return this.reportsService.update(reportId, updateReportDto);
+    }
+    async updateByPost(reportId, updateReportDto, user) {
+        const report = await this.reportsService.findOne(reportId);
+        if (!report) {
+            throw new common_1.ForbiddenException('报告不存在');
+        }
+        const websiteId = updateReportDto.websiteId || report.websiteId;
+        if (!(await this.websitesService.canUpdateWebsite(user, websiteId))) {
+            throw new common_1.ForbiddenException();
+        }
+        return this.reportsService.update(reportId, updateReportDto);
+    }
+    async remove(reportId, user) {
+        const report = await this.reportsService.findOne(reportId);
+        if (!(await this.websitesService.canDeleteWebsite(user, report.websiteId))) {
+            throw new common_1.ForbiddenException();
+        }
+        await this.reportsService.remove(reportId);
+        return { success: true };
+    }
 };
 exports.ReportsController = ReportsController;
 __decorate([
@@ -142,34 +153,6 @@ __decorate([
     __metadata("design:paramtypes", [create_report_dto_1.CreateReportDto, Object]),
     __metadata("design:returntype", Promise)
 ], ReportsController.prototype, "create", null);
-__decorate([
-    (0, swagger_1.ApiOperation)({ summary: '获取单个报告' }),
-    (0, common_1.Get)(':reportId'),
-    __param(0, (0, common_1.Param)('reportId')),
-    __param(1, (0, current_user_decorator_1.CurrentUser)()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Object]),
-    __metadata("design:returntype", Promise)
-], ReportsController.prototype, "findOne", null);
-__decorate([
-    (0, swagger_1.ApiOperation)({ summary: '更新报告' }),
-    (0, common_1.Put)(':reportId'),
-    __param(0, (0, common_1.Param)('reportId')),
-    __param(1, (0, common_1.Body)()),
-    __param(2, (0, current_user_decorator_1.CurrentUser)()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, update_report_dto_1.UpdateReportDto, Object]),
-    __metadata("design:returntype", Promise)
-], ReportsController.prototype, "update", null);
-__decorate([
-    (0, swagger_1.ApiOperation)({ summary: '删除报告' }),
-    (0, common_1.Delete)(':reportId'),
-    __param(0, (0, common_1.Param)('reportId')),
-    __param(1, (0, current_user_decorator_1.CurrentUser)()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Object]),
-    __metadata("design:returntype", Promise)
-], ReportsController.prototype, "remove", null);
 __decorate([
     (0, swagger_1.ApiOperation)({ summary: '获取分解报告数据' }),
     (0, common_1.Post)('breakdown'),
@@ -242,6 +225,44 @@ __decorate([
     __metadata("design:paramtypes", [breakdown_dto_1.BreakdownRequestDto, Object]),
     __metadata("design:returntype", Promise)
 ], ReportsController.prototype, "getRetention", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({ summary: '获取单个报告' }),
+    (0, common_1.Get)(':reportId'),
+    __param(0, (0, common_1.Param)('reportId')),
+    __param(1, (0, current_user_decorator_1.CurrentUser)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", Promise)
+], ReportsController.prototype, "findOne", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({ summary: '更新报告' }),
+    (0, common_1.Put)(':reportId'),
+    __param(0, (0, common_1.Param)('reportId')),
+    __param(1, (0, common_1.Body)()),
+    __param(2, (0, current_user_decorator_1.CurrentUser)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, update_report_dto_1.UpdateReportDto, Object]),
+    __metadata("design:returntype", Promise)
+], ReportsController.prototype, "update", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({ summary: '更新报告（POST方法，兼容原项目）' }),
+    (0, common_1.Post)(':reportId'),
+    __param(0, (0, common_1.Param)('reportId')),
+    __param(1, (0, common_1.Body)()),
+    __param(2, (0, current_user_decorator_1.CurrentUser)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, update_report_dto_1.UpdateReportDto, Object]),
+    __metadata("design:returntype", Promise)
+], ReportsController.prototype, "updateByPost", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({ summary: '删除报告' }),
+    (0, common_1.Delete)(':reportId'),
+    __param(0, (0, common_1.Param)('reportId')),
+    __param(1, (0, current_user_decorator_1.CurrentUser)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", Promise)
+], ReportsController.prototype, "remove", null);
 exports.ReportsController = ReportsController = __decorate([
     (0, swagger_1.ApiTags)('报告管理'),
     (0, common_1.Controller)('reports'),

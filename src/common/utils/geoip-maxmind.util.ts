@@ -22,6 +22,8 @@ let dbPath: string | null = null;
  * 1. 环境变量 GEOIP_DB_PATH
  * 2. 项目根目录下的 data/GeoLite2-City.mmdb
  * 3. 项目根目录下的 GeoLite2-City.mmdb
+ * 4. dist目录下的 data/GeoLite2-City.mmdb（生产环境）
+ * 5. 编译后的相对路径
  */
 function initMaxMindDB(): string | null {
   // 如果已经初始化过，直接返回
@@ -29,18 +31,55 @@ function initMaxMindDB(): string | null {
     return dbPath;
   }
 
-  // 尝试多个可能的路径
-  const possiblePaths = [
-    process.env.GEOIP_DB_PATH,
+  // 根据环境变量判断运行环境
+  const speedEnv = process.env.SPEED_ENV || 'dev';
+  const isProduction = speedEnv === 'prod' || speedEnv === 'pre';
+  const isDevelopment = speedEnv === 'dev' || speedEnv === 'local';
+
+  // 根据环境设置不同的路径优先级
+  // 生产/预发环境：优先查找 dist/data/
+  // 开发环境：优先查找 data/
+  const possiblePaths: string[] = [];
+
+  // 1. 环境变量指定的路径（最高优先级）
+  if (process.env.GEOIP_DB_PATH) {
+    possiblePaths.push(process.env.GEOIP_DB_PATH);
+  }
+
+  if (isProduction) {
+    // 生产/预发环境：优先查找 dist/data/
+    possiblePaths.push(
+      path.join(process.cwd(), 'dist', 'data', 'GeoLite2-City.mmdb'),
+      path.join(__dirname, '../../data/GeoLite2-City.mmdb'), // 从 dist/common/utils 到 dist/data
+    );
+  } else if (isDevelopment) {
+    // 开发环境：优先查找 data/
+    possiblePaths.push(
+      path.join(process.cwd(), 'data', 'GeoLite2-City.mmdb'),
+      path.join(process.cwd(), 'GeoLite2-City.mmdb'),
+    );
+  }
+
+  // 通用路径（作为备用）
+  possiblePaths.push(
+    path.join(process.cwd(), 'dist', 'data', 'GeoLite2-City.mmdb'),
     path.join(process.cwd(), 'data', 'GeoLite2-City.mmdb'),
     path.join(process.cwd(), 'GeoLite2-City.mmdb'),
     path.join(__dirname, '../../data/GeoLite2-City.mmdb'),
+    path.join(__dirname, '../../../data/GeoLite2-City.mmdb'),
     path.join(__dirname, '../../../GeoLite2-City.mmdb'),
-  ];
+  );
 
-  for (const dbPathOption of possiblePaths) {
+  // 去重并过滤掉undefined/null
+  const uniquePaths = Array.from(new Set(possiblePaths.filter(Boolean)));
+
+  console.log(`[GeoIP-MaxMind] 环境: ${speedEnv} (${isProduction ? '生产/预发' : '开发'})`);
+  console.log('[GeoIP-MaxMind] 查找数据库文件，尝试路径:');
+  for (const dbPathOption of uniquePaths) {
+    console.log(`  - ${dbPathOption}`);
     if (dbPathOption && fs.existsSync(dbPathOption)) {
       dbPath = dbPathOption;
+      console.log(`[GeoIP-MaxMind] ✅ 找到数据库文件: ${dbPath}`);
       return dbPath;
     }
   }
