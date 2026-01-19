@@ -39,7 +39,6 @@ const ServerListen_1 = require("./constant/ServerListen");
 const common_1 = require("@nestjs/common");
 const transform_filter_1 = require("./core/filter/transform.filter");
 const transform_interceptor_1 = require("./core/interceptor/transform.interceptor");
-const logging_interceptor_1 = require("./interceptors/logging.interceptor");
 const bodyParser = __importStar(require("body-parser"));
 const swagger_1 = require("@nestjs/swagger");
 const platform_socket_io_1 = require("@nestjs/platform-socket.io");
@@ -61,7 +60,6 @@ async function bootstrap() {
     app.setGlobalPrefix('api');
     app.useGlobalFilters(new transform_filter_1.HttpExceptionFilter());
     app.useGlobalInterceptors(new transform_interceptor_1.TransformInterceptor());
-    app.useGlobalInterceptors(new logging_interceptor_1.LoggingInterceptor());
     app.useGlobalPipes(new common_1.ValidationPipe({
         transform: true,
         whitelist: false,

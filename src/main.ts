@@ -5,7 +5,6 @@ import { PORT } from './constant/ServerListen';
 import { ValidationPipe } from '@nestjs/common';
 import { HttpExceptionFilter } from './core/filter/transform.filter';
 import { TransformInterceptor } from './core/interceptor/transform.interceptor';
-import { LoggingInterceptor } from './interceptors/logging.interceptor';
 // import { JwtAuthGuard } from './core/guard/jwt.guard';
 import * as bodyParser from 'body-parser';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -37,7 +36,6 @@ async function bootstrap() {
   app.setGlobalPrefix('api');
   app.useGlobalFilters(new HttpExceptionFilter());
   app.useGlobalInterceptors(new TransformInterceptor());
-  app.useGlobalInterceptors(new LoggingInterceptor());
   // JWT Guard将在业务模块配置后启用
   // app.useGlobalGuards(new JwtAuthGuard());
   app.useGlobalPipes(
