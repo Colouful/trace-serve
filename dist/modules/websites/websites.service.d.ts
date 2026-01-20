@@ -5,6 +5,7 @@ import { Team } from '../../entities/team.entity';
 import { Link } from '../../entities/link.entity';
 import { Pixel } from '../../entities/pixel.entity';
 import { PermissionsService } from '../../common/services/permissions.service';
+import { RedisCacheService } from '../../redis/redis-cache.service';
 import { CreateWebsiteDto } from './dto/create-website.dto';
 import { UpdateWebsiteDto } from './dto/update-website.dto';
 import { TransferWebsiteDto } from './dto/transfer-website.dto';
@@ -16,7 +17,9 @@ export declare class WebsitesService {
     private pixelRepository;
     private dataSource;
     private permissionsService;
-    constructor(websiteRepository: Repository<Website>, teamUserRepository: Repository<TeamUser>, teamRepository: Repository<Team>, linkRepository: Repository<Link>, pixelRepository: Repository<Pixel>, dataSource: DataSource, permissionsService: PermissionsService);
+    private redisCacheService;
+    constructor(websiteRepository: Repository<Website>, teamUserRepository: Repository<TeamUser>, teamRepository: Repository<Team>, linkRepository: Repository<Link>, pixelRepository: Repository<Pixel>, dataSource: DataSource, permissionsService: PermissionsService, redisCacheService: RedisCacheService);
+    private cacheWebsiteDomain;
     findAll(userId: string, page?: number, pageSize?: number, search?: string, orderBy?: string, includeTeams?: boolean): Promise<{
         data: Website[];
         count: number;

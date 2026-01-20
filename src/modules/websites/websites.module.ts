@@ -17,6 +17,7 @@ import { Session } from '../../entities/session.entity';
 import { Revenue } from '../../entities/revenue.entity';
 import { Report } from '../../entities/report.entity';
 import { PermissionsModule } from '../../common/services/permissions.module';
+import { RedisCacheModule } from '../../redis/redis-cache.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { PermissionsModule } from '../../common/services/permissions.module';
       Segment,
     ]),
     forwardRef(() => PermissionsModule),
+    RedisCacheModule,
   ],
   controllers: [WebsitesController],
   providers: [WebsitesService, WebsitesStatsService, WebsitesAnalyticsService],

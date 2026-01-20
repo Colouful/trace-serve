@@ -21,6 +21,7 @@ const website_event_entity_1 = require("../../entities/website-event.entity");
 const event_data_entity_1 = require("../../entities/event-data.entity");
 const session_data_entity_1 = require("../../entities/session-data.entity");
 const revenue_entity_1 = require("../../entities/revenue.entity");
+const redis_cache_module_1 = require("../../redis/redis-cache.module");
 let SendModule = class SendModule {
 };
 exports.SendModule = SendModule;
@@ -45,6 +46,7 @@ exports.SendModule = SendModule = __decorate([
                     signOptions: { expiresIn: '1h' },
                 }),
             }),
+            redis_cache_module_1.RedisCacheModule,
         ],
         controllers: [send_controller_1.SendController, send_controller_1.HeartbeatController],
         providers: [send_service_1.SendService],

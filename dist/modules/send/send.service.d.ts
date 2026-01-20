@@ -11,6 +11,7 @@ import { EventData } from '../../entities/event-data.entity';
 import { SessionData } from '../../entities/session-data.entity';
 import { Revenue } from '../../entities/revenue.entity';
 import { SendEventDto } from './dto/send-event.dto';
+import { RedisCacheService } from '../../redis/redis-cache.service';
 export declare class SendService {
     private websiteRepository;
     private linkRepository;
@@ -23,7 +24,12 @@ export declare class SendService {
     private dataSource;
     private jwtService;
     private configService;
-    constructor(websiteRepository: Repository<Website>, linkRepository: Repository<Link>, pixelRepository: Repository<Pixel>, sessionRepository: Repository<Session>, websiteEventRepository: Repository<WebsiteEvent>, eventDataRepository: Repository<EventData>, sessionDataRepository: Repository<SessionData>, revenueRepository: Repository<Revenue>, dataSource: DataSource, jwtService: JwtService, configService: ConfigService);
+    private redisCacheService;
+    constructor(websiteRepository: Repository<Website>, linkRepository: Repository<Link>, pixelRepository: Repository<Pixel>, sessionRepository: Repository<Session>, websiteEventRepository: Repository<WebsiteEvent>, eventDataRepository: Repository<EventData>, sessionDataRepository: Repository<SessionData>, revenueRepository: Repository<Revenue>, dataSource: DataSource, jwtService: JwtService, configService: ConfigService, redisCacheService: RedisCacheService);
+    private normalizeHost;
+    private extractReportedHost;
+    private getWebsiteDomainCached;
+    private isDomainMatch;
     sendEvent(sendEventDto: SendEventDto, request: Request | any): Promise<{
         cache: string;
         sessionId: string;

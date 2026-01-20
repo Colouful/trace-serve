@@ -12,6 +12,7 @@ import { WebsiteEvent } from '../../entities/website-event.entity';
 import { EventData } from '../../entities/event-data.entity';
 import { SessionData } from '../../entities/session-data.entity';
 import { Revenue } from '../../entities/revenue.entity';
+import { RedisCacheModule } from '../../redis/redis-cache.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { Revenue } from '../../entities/revenue.entity';
         signOptions: { expiresIn: '1h' },
       }),
     }),
+    RedisCacheModule,
   ],
   controllers: [SendController, HeartbeatController],
   providers: [SendService],

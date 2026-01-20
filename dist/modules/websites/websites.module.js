@@ -26,6 +26,7 @@ const session_entity_1 = require("../../entities/session.entity");
 const revenue_entity_1 = require("../../entities/revenue.entity");
 const report_entity_1 = require("../../entities/report.entity");
 const permissions_module_1 = require("../../common/services/permissions.module");
+const redis_cache_module_1 = require("../../redis/redis-cache.module");
 let WebsitesModule = class WebsitesModule {
 };
 exports.WebsitesModule = WebsitesModule;
@@ -47,6 +48,7 @@ exports.WebsitesModule = WebsitesModule = __decorate([
                 segment_entity_1.Segment,
             ]),
             (0, common_1.forwardRef)(() => permissions_module_1.PermissionsModule),
+            redis_cache_module_1.RedisCacheModule,
         ],
         controllers: [websites_controller_1.WebsitesController],
         providers: [websites_service_1.WebsitesService, websites_stats_service_1.WebsitesStatsService, websites_analytics_service_1.WebsitesAnalyticsService],

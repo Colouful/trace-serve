@@ -36,8 +36,11 @@ const url_util_1 = require("../../common/utils/url.util");
 const detect_util_1 = require("../../common/utils/detect.util");
 const geoip_util_1 = require("../../common/utils/geoip.util");
 const ip_util_1 = require("../../common/utils/ip.util");
+const redis_cache_service_1 = require("../../redis/redis-cache.service");
+const RedisKeyPrefix_1 = require("../../constant/RedisKeyPrefix");
+const LengthOfTime_1 = require("../../constant/LengthOfTime");
 let SendService = class SendService {
-    constructor(websiteRepository, linkRepository, pixelRepository, sessionRepository, websiteEventRepository, eventDataRepository, sessionDataRepository, revenueRepository, dataSource, jwtService, configService) {
+    constructor(websiteRepository, linkRepository, pixelRepository, sessionRepository, websiteEventRepository, eventDataRepository, sessionDataRepository, revenueRepository, dataSource, jwtService, configService, redisCacheService) {
         this.websiteRepository = websiteRepository;
         this.linkRepository = linkRepository;
         this.pixelRepository = pixelRepository;
@@ -49,6 +52,72 @@ let SendService = class SendService {
         this.dataSource = dataSource;
         this.jwtService = jwtService;
         this.configService = configService;
+        this.redisCacheService = redisCacheService;
+    }
+    normalizeHost(value) {
+        if (!value) {
+            return null;
+        }
+        const trimmed = value.trim();
+        if (!trimmed) {
+            return null;
+        }
+        try {
+            const url = trimmed.startsWith('http://') || trimmed.startsWith('https://')
+                ? new URL(trimmed)
+                : new URL(`http://${trimmed}`);
+            const host = url.host.toLowerCase();
+            const hostname = url.hostname.toLowerCase();
+            return { host, hostname, hasPort: host.includes(':') };
+        }
+        catch {
+            return null;
+        }
+    }
+    extractReportedHost(payloadHostname, payloadUrl, payloadReferrer, request) {
+        const candidates = [
+            payloadHostname,
+            payloadUrl,
+            payloadReferrer,
+            request?.headers?.referer,
+        ];
+        for (const candidate of candidates) {
+            const parsed = this.normalizeHost(candidate);
+            if (parsed?.host) {
+                return parsed.host;
+            }
+        }
+        return null;
+    }
+    async getWebsiteDomainCached(websiteId, fallbackDomain) {
+        const key = `${RedisKeyPrefix_1.RedisPrefixWebsiteDomain}${websiteId}`;
+        try {
+            const cached = await this.redisCacheService.cacheGet(key);
+            if (cached !== null && cached !== undefined) {
+                return cached || null;
+            }
+        }
+        catch {
+            return fallbackDomain?.trim() || null;
+        }
+        const value = fallbackDomain?.trim() || '';
+        try {
+            await this.redisCacheService.cacheSet(key, value, LengthOfTime_1.WEBSITE_DOMAIN_CACHE_TTL);
+        }
+        catch {
+        }
+        return value || null;
+    }
+    isDomainMatch(expected, reportedHost) {
+        const expectedParsed = this.normalizeHost(expected);
+        const reportedParsed = this.normalizeHost(reportedHost);
+        if (!expectedParsed || !reportedParsed) {
+            return false;
+        }
+        if (expectedParsed.hasPort && reportedParsed.hasPort) {
+            return expectedParsed.host === reportedParsed.host;
+        }
+        return expectedParsed.hostname === reportedParsed.hostname;
     }
     async sendEvent(sendEventDto, request) {
         const { type, payload } = sendEventDto;
@@ -57,8 +126,9 @@ let SendService = class SendService {
         if (!sourceId) {
             throw new common_1.BadRequestException('Exactly one of website, link, or pixel must be provided');
         }
+        let website = null;
         if (websiteId) {
-            const website = await this.websiteRepository.findOne({
+            website = await this.websiteRepository.findOne({
                 where: { id: websiteId, deletedAt: null },
             });
             if (!website) {
@@ -79,6 +149,19 @@ let SendService = class SendService {
             });
             if (!pixel) {
                 throw new common_1.BadRequestException('Pixel not found.');
+            }
+        }
+        if (websiteId && website) {
+            const reportedHost = this.extractReportedHost(hostname, url, referrer, request);
+            if (!reportedHost) {
+                throw new common_1.BadRequestException('Hostname not found in payload.');
+            }
+            const expectedDomain = await this.getWebsiteDomainCached(websiteId, website.domain);
+            if (!expectedDomain) {
+                throw new common_1.ForbiddenException('Website domain not configured.');
+            }
+            else if (!this.isDomainMatch(expectedDomain, reportedHost)) {
+                throw new common_1.ForbiddenException('Domain mismatch.');
             }
         }
         const createdAt = timestamp ? new Date(timestamp * 1000) : new Date();
@@ -339,6 +422,7 @@ exports.SendService = SendService = __decorate([
         typeorm_2.Repository,
         typeorm_2.DataSource,
         jwt_1.JwtService,
-        config_1.ConfigService])
+        config_1.ConfigService,
+        redis_cache_service_1.RedisCacheService])
 ], SendService);
 //# sourceMappingURL=send.service.js.map

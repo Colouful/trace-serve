@@ -42,6 +42,9 @@ import {
 import { getGeoIPWithCache } from '../../common/utils/geoip.util';
 import { stripPort } from '../../common/utils/ip.util';
 import { SendEventDto } from './dto/send-event.dto';
+import { RedisCacheService } from '../../redis/redis-cache.service';
+import { RedisPrefixWebsiteDomain } from '../../constant/RedisKeyPrefix';
+import { WEBSITE_DOMAIN_CACHE_TTL } from '../../constant/LengthOfTime';
 
 @Injectable()
 export class SendService {
@@ -65,7 +68,85 @@ export class SendService {
     private dataSource: DataSource,
     private jwtService: JwtService,
     private configService: ConfigService,
+    private redisCacheService: RedisCacheService,
   ) {}
+
+  private normalizeHost(value?: string | null): { host: string; hostname: string; hasPort: boolean } | null {
+    if (!value) {
+      return null;
+    }
+    const trimmed = value.trim();
+    if (!trimmed) {
+      return null;
+    }
+    try {
+      const url = trimmed.startsWith('http://') || trimmed.startsWith('https://')
+        ? new URL(trimmed)
+        : new URL(`http://${trimmed}`);
+      const host = url.host.toLowerCase();
+      const hostname = url.hostname.toLowerCase();
+      return { host, hostname, hasPort: host.includes(':') };
+    } catch {
+      return null;
+    }
+  }
+
+  private extractReportedHost(
+    payloadHostname?: string,
+    payloadUrl?: string,
+    payloadReferrer?: string,
+    request?: Request | any,
+  ): string | null {
+    const candidates = [
+      payloadHostname,
+      payloadUrl,
+      payloadReferrer,
+      request?.headers?.referer,
+    ];
+    for (const candidate of candidates) {
+      const parsed = this.normalizeHost(candidate);
+      if (parsed?.host) {
+        return parsed.host;
+      }
+    }
+    return null;
+  }
+
+  private async getWebsiteDomainCached(
+    websiteId: string,
+    fallbackDomain?: string | null,
+  ): Promise<string | null> {
+    const key = `${RedisPrefixWebsiteDomain}${websiteId}`;
+    try {
+      const cached = await this.redisCacheService.cacheGet(key);
+      if (cached !== null && cached !== undefined) {
+        return cached || null;
+      }
+    } catch {
+      // Redis异常时降级，直接使用数据库值
+      return fallbackDomain?.trim() || null;
+    }
+
+    const value = fallbackDomain?.trim() || '';
+    try {
+      await this.redisCacheService.cacheSet(key, value, WEBSITE_DOMAIN_CACHE_TTL);
+    } catch {
+      // Redis异常时忽略缓存写入
+    }
+    return value || null;
+  }
+
+  private isDomainMatch(expected: string, reportedHost: string): boolean {
+    const expectedParsed = this.normalizeHost(expected);
+    const reportedParsed = this.normalizeHost(reportedHost);
+    if (!expectedParsed || !reportedParsed) {
+      return false;
+    }
+    if (expectedParsed.hasPort && reportedParsed.hasPort) {
+      return expectedParsed.host === reportedParsed.host;
+    }
+    return expectedParsed.hostname === reportedParsed.hostname;
+  }
 
   async sendEvent(sendEventDto: SendEventDto, request: Request | any) {
     const { type, payload } = sendEventDto;
@@ -95,8 +176,9 @@ export class SendService {
     }
 
     // Validate source exists
+    let website: Website | null = null;
     if (websiteId) {
-      const website = await this.websiteRepository.findOne({
+      website = await this.websiteRepository.findOne({
         where: { id: websiteId, deletedAt: null },
       });
       if (!website) {
@@ -115,6 +197,29 @@ export class SendService {
       });
       if (!pixel) {
         throw new BadRequestException('Pixel not found.');
+      }
+    }
+
+    // 校验上报域名与项目配置域名一致（仅网站上报）
+    if (websiteId && website) {
+      const reportedHost = this.extractReportedHost(
+        hostname,
+        url,
+        referrer,
+        request,
+      );
+      if (!reportedHost) {
+        throw new BadRequestException('Hostname not found in payload.');
+      }
+
+      const expectedDomain = await this.getWebsiteDomainCached(
+        websiteId,
+        website.domain,
+      );
+      if (!expectedDomain) {
+        throw new ForbiddenException('Website domain not configured.');
+      } else if (!this.isDomainMatch(expectedDomain, reportedHost)) {
+        throw new ForbiddenException('Domain mismatch.');
       }
     }
 

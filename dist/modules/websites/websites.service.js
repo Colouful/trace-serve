@@ -30,8 +30,11 @@ const report_entity_1 = require("../../entities/report.entity");
 const segment_entity_1 = require("../../entities/segment.entity");
 const uuid_util_1 = require("../../common/utils/uuid.util");
 const permissions_service_1 = require("../../common/services/permissions.service");
+const redis_cache_service_1 = require("../../redis/redis-cache.service");
+const RedisKeyPrefix_1 = require("../../constant/RedisKeyPrefix");
+const LengthOfTime_1 = require("../../constant/LengthOfTime");
 let WebsitesService = class WebsitesService {
-    constructor(websiteRepository, teamUserRepository, teamRepository, linkRepository, pixelRepository, dataSource, permissionsService) {
+    constructor(websiteRepository, teamUserRepository, teamRepository, linkRepository, pixelRepository, dataSource, permissionsService, redisCacheService) {
         this.websiteRepository = websiteRepository;
         this.teamUserRepository = teamUserRepository;
         this.teamRepository = teamRepository;
@@ -39,6 +42,12 @@ let WebsitesService = class WebsitesService {
         this.pixelRepository = pixelRepository;
         this.dataSource = dataSource;
         this.permissionsService = permissionsService;
+        this.redisCacheService = redisCacheService;
+    }
+    async cacheWebsiteDomain(websiteId, domain) {
+        const key = `${RedisKeyPrefix_1.RedisPrefixWebsiteDomain}${websiteId}`;
+        const value = domain?.trim() || '';
+        await this.redisCacheService.cacheSet(key, value, LengthOfTime_1.WEBSITE_DOMAIN_CACHE_TTL);
     }
     async findAll(userId, page = 1, pageSize = 20, search, orderBy = 'name', includeTeams = false) {
         const queryBuilder = this.websiteRepository.createQueryBuilder('website');
@@ -135,7 +144,9 @@ let WebsitesService = class WebsitesService {
             userId: createWebsiteDto.teamId ? null : userId,
             teamId: createWebsiteDto.teamId || null,
         });
-        return this.websiteRepository.save(website);
+        const saved = await this.websiteRepository.save(website);
+        await this.cacheWebsiteDomain(saved.id, saved.domain);
+        return saved;
     }
     async update(websiteId, updateWebsiteDto) {
         const website = await this.findOne(websiteId);
@@ -151,7 +162,9 @@ let WebsitesService = class WebsitesService {
         }
         try {
             await this.websiteRepository.update(websiteId, data);
-            return this.findOne(websiteId);
+            const updated = await this.findOne(websiteId);
+            await this.cacheWebsiteDomain(updated.id, updated.domain);
+            return updated;
         }
         catch (error) {
             if (error.message?.toLowerCase().includes('unique constraint') &&
@@ -206,6 +219,7 @@ let WebsitesService = class WebsitesService {
                 await queryRunner.manager.delete(website_entity_1.Website, { id: websiteId });
             }
             await queryRunner.commitTransaction();
+            await this.redisCacheService.cacheDel(`${RedisKeyPrefix_1.RedisPrefixWebsiteDomain}${websiteId}`);
         }
         catch (error) {
             await queryRunner.rollbackTransaction();
@@ -292,6 +306,7 @@ exports.WebsitesService = WebsitesService = __decorate([
         typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.DataSource,
-        permissions_service_1.PermissionsService])
+        permissions_service_1.PermissionsService,
+        redis_cache_service_1.RedisCacheService])
 ], WebsitesService);
 //# sourceMappingURL=websites.service.js.map

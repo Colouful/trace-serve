@@ -22,6 +22,9 @@ import { Report } from '../../entities/report.entity';
 import { Segment } from '../../entities/segment.entity';
 import { uuid } from '../../common/utils/uuid.util';
 import { PermissionsService } from '../../common/services/permissions.service';
+import { RedisCacheService } from '../../redis/redis-cache.service';
+import { RedisPrefixWebsiteDomain } from '../../constant/RedisKeyPrefix';
+import { WEBSITE_DOMAIN_CACHE_TTL } from '../../constant/LengthOfTime';
 import { CreateWebsiteDto } from './dto/create-website.dto';
 import { UpdateWebsiteDto } from './dto/update-website.dto';
 import { TransferWebsiteDto } from './dto/transfer-website.dto';
@@ -42,7 +45,21 @@ export class WebsitesService {
     private dataSource: DataSource,
     @Inject(forwardRef(() => PermissionsService))
     private permissionsService: PermissionsService,
+    private redisCacheService: RedisCacheService,
   ) {}
+
+  private async cacheWebsiteDomain(
+    websiteId: string,
+    domain?: string | null,
+  ): Promise<void> {
+    const key = `${RedisPrefixWebsiteDomain}${websiteId}`;
+    const value = domain?.trim() || '';
+    await this.redisCacheService.cacheSet(
+      key,
+      value,
+      WEBSITE_DOMAIN_CACHE_TTL,
+    );
+  }
 
   async findAll(
     userId: string,
@@ -195,7 +212,9 @@ export class WebsitesService {
       teamId: createWebsiteDto.teamId || null,
     });
 
-    return this.websiteRepository.save(website);
+    const saved = await this.websiteRepository.save(website);
+    await this.cacheWebsiteDomain(saved.id, saved.domain);
+    return saved;
   }
 
   async update(websiteId: string, updateWebsiteDto: UpdateWebsiteDto) {
@@ -214,7 +233,9 @@ export class WebsitesService {
 
     try {
       await this.websiteRepository.update(websiteId, data);
-      return this.findOne(websiteId);
+      const updated = await this.findOne(websiteId);
+      await this.cacheWebsiteDomain(updated.id, updated.domain);
+      return updated;
     } catch (error: any) {
       if (
         error.message?.toLowerCase().includes('unique constraint') &&
@@ -284,6 +305,9 @@ export class WebsitesService {
       }
 
       await queryRunner.commitTransaction();
+      await this.redisCacheService.cacheDel(
+        `${RedisPrefixWebsiteDomain}${websiteId}`,
+      );
     } catch (error) {
       await queryRunner.rollbackTransaction();
       throw error;
