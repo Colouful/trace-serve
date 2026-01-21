@@ -38,7 +38,7 @@ export class RealtimeService {
       .addSelect('session.browser', 'browser')
       .addSelect('session.os', 'os')
       .addSelect('session.device', 'device')
-      .addSelect('session.country', 'country')
+      .addSelect('session.city', 'city')
       .where('event.website_id = :websiteId', { websiteId })
       .andWhere('event.created_at >= :startDate', { startDate: start })
       .andWhere('event.created_at <= :endDate', { endDate: end })
@@ -74,18 +74,18 @@ export class RealtimeService {
 
     // Process activity data
     const uniques = new Set();
-    const countries: Record<string, number> = {};
+    const cities: Record<string, number> = {};
     const urls: Record<string, number> = {};
     const referrers: Record<string, number> = {};
     const events: any[] = [];
 
     activity.reverse().forEach((event: any) => {
-      const { sessionId, urlPath, referrerDomain, country, eventName } = event;
+      const { sessionId, urlPath, referrerDomain, city, eventName } = event;
 
       if (!uniques.has(sessionId)) {
         uniques.add(sessionId);
-        if (country) {
-          countries[country] = (countries[country] || 0) + 1;
+        if (city) {
+          cities[city] = (cities[city] || 0) + 1;
         }
         events.push({ __type: 'session', ...event });
       }
@@ -104,7 +104,7 @@ export class RealtimeService {
     });
 
     return {
-      countries,
+      cities,
       urls,
       referrers,
       events: events.reverse(),
@@ -119,7 +119,7 @@ export class RealtimeService {
           0,
         ),
         events: activity.filter((e: any) => e.eventName).length,
-        countries: Object.keys(countries).length,
+        cities: Object.keys(cities).length,
       },
       timestamp: Date.now(),
     };

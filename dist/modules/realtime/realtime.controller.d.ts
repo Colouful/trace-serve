@@ -5,7 +5,7 @@ export declare class RealtimeController {
     private readonly websitesService;
     constructor(realtimeService: RealtimeService, websitesService: WebsitesService);
     getRealtimeData(websiteId: string, startAt?: number, endAt?: number, user?: any): Promise<{
-        countries: Record<string, number>;
+        cities: Record<string, number>;
         urls: Record<string, number>;
         referrers: Record<string, number>;
         events: any[];
@@ -23,7 +23,7 @@ export declare class RealtimeController {
             views: any;
             visitors: any;
             events: number;
-            countries: number;
+            cities: number;
         };
         timestamp: number;
     }>;

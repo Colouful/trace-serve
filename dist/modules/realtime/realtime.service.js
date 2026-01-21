@@ -41,7 +41,7 @@ let RealtimeService = class RealtimeService {
             .addSelect('session.browser', 'browser')
             .addSelect('session.os', 'os')
             .addSelect('session.device', 'device')
-            .addSelect('session.country', 'country')
+            .addSelect('session.city', 'city')
             .where('event.website_id = :websiteId', { websiteId })
             .andWhere('event.created_at >= :startDate', { startDate: start })
             .andWhere('event.created_at <= :endDate', { endDate: end })
@@ -71,16 +71,16 @@ let RealtimeService = class RealtimeService {
             .orderBy('x', 'ASC')
             .getRawMany();
         const uniques = new Set();
-        const countries = {};
+        const cities = {};
         const urls = {};
         const referrers = {};
         const events = [];
         activity.reverse().forEach((event) => {
-            const { sessionId, urlPath, referrerDomain, country, eventName } = event;
+            const { sessionId, urlPath, referrerDomain, city, eventName } = event;
             if (!uniques.has(sessionId)) {
                 uniques.add(sessionId);
-                if (country) {
-                    countries[country] = (countries[country] || 0) + 1;
+                if (city) {
+                    cities[city] = (cities[city] || 0) + 1;
                 }
                 events.push({ __type: 'session', ...event });
             }
@@ -96,7 +96,7 @@ let RealtimeService = class RealtimeService {
             });
         });
         return {
-            countries,
+            cities,
             urls,
             referrers,
             events: events.reverse(),
@@ -108,7 +108,7 @@ let RealtimeService = class RealtimeService {
                 views: pageviews.reduce((sum, p) => sum + Number(p.y), 0),
                 visitors: sessions.reduce((sum, s) => sum + Number(s.y), 0),
                 events: activity.filter((e) => e.eventName).length,
-                countries: Object.keys(countries).length,
+                cities: Object.keys(cities).length,
             },
             timestamp: Date.now(),
         };

@@ -6,7 +6,7 @@ export declare class RealtimeService {
     private sessionRepository;
     constructor(websiteEventRepository: Repository<WebsiteEvent>, sessionRepository: Repository<Session>);
     getRealtimeData(websiteId: string, startDate?: Date, endDate?: Date): Promise<{
-        countries: Record<string, number>;
+        cities: Record<string, number>;
         urls: Record<string, number>;
         referrers: Record<string, number>;
         events: any[];
@@ -24,7 +24,7 @@ export declare class RealtimeService {
             views: any;
             visitors: any;
             events: number;
-            countries: number;
+            cities: number;
         };
         timestamp: number;
     }>;
