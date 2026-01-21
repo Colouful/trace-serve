@@ -116,18 +116,27 @@ let ReportsService = class ReportsService {
             return fields
                 .map((name) => {
                 const column = FILTER_COLUMNS[name] || `website_event.${name}`;
-                return `${column} as "${name}"`;
+                return `${column} as \`${name}\``;
             })
                 .join(', ');
         };
         const parseFieldsByName = (fields) => {
-            return fields.map((name) => `"${name}"`).join(', ');
+            return fields.map((name) => `\`${name}\``).join(', ');
         };
         let filterConditions = '';
         const filterParams = [];
         if (filters.path) {
-            filterConditions += ' AND website_event.url_path LIKE ?';
-            filterParams.push(`%${filters.path}%`);
+            let pathValue = filters.path;
+            let pathOperator = 'LIKE';
+            if (typeof pathValue === 'string' && pathValue.startsWith('eq.')) {
+                pathValue = pathValue.substring(3);
+                pathOperator = '=';
+            }
+            else {
+                pathValue = `%${pathValue}%`;
+            }
+            filterConditions += ` AND website_event.url_path ${pathOperator} ?`;
+            filterParams.push(pathValue);
         }
         if (filters.referrer) {
             filterConditions += ' AND website_event.referrer_domain LIKE ?';
