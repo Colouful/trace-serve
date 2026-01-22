@@ -59,6 +59,7 @@ export declare class TeamsController {
         search: string;
     }>;
     update(teamId: string, updateTeamDto: UpdateTeamDto, user?: any): Promise<import("../../entities").Team>;
+    updateByPost(teamId: string, updateTeamDto: UpdateTeamDto, user?: any): Promise<import("../../entities").Team>;
     delete(teamId: string, user?: any): Promise<{
         message: string;
     }>;

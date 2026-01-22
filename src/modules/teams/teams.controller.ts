@@ -422,6 +422,22 @@ export class TeamsController {
     return this.teamsService.update(teamId, updateTeamDto);
   }
 
+  @ApiOperation({ summary: '更新团队信息（POST方法，兼容原项目）' })
+  @Post(':teamId')
+  async updateByPost(
+    @Param('teamId') teamId: string,
+    @Body() updateTeamDto: UpdateTeamDto,
+    @CurrentUser() user?: any,
+  ) {
+    if (!(await this.teamsService.canUpdateTeam(user, teamId))) {
+      throw new ForbiddenException(
+        'You must be the owner/manager of this team.',
+      );
+    }
+
+    return this.teamsService.update(teamId, updateTeamDto);
+  }
+
   @ApiOperation({ summary: '删除团队' })
   @Delete(':teamId')
   async delete(@Param('teamId') teamId: string, @CurrentUser() user?: any) {
