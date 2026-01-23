@@ -585,9 +585,70 @@ let ReportsService = class ReportsService {
         const totalResults = await this.dataSource.query(totalQuery, totalParams);
         const numResult = numResults?.[0] || { num: 0 };
         const totalResult = totalResults?.[0] || { total: 0 };
+        const joinSessionClauseForUsers = 'LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id';
+        const matchedUsersQuery = `
+      SELECT DISTINCT
+        session.session_id as sessionId,
+        session.distinct_id as distinctId,
+        session.browser as browser,
+        session.os as os,
+        session.device as device,
+        session.language as language,
+        session.country as country,
+        session.region as region,
+        session.city as city,
+        session.created_at as createdAt
+      FROM website_event
+      ${joinSessionClauseForUsers}
+      WHERE website_event.website_id = ?
+        AND website_event.created_at BETWEEN ? AND ?
+        AND website_event.event_type = ?
+        AND website_event.${column} = ?
+        ${filterConditions}
+      ORDER BY session.created_at DESC
+      LIMIT 500
+    `;
+        const matchedUsersParams = [
+            websiteId,
+            startDate,
+            endDate,
+            eventType,
+            value,
+            ...filterParams,
+        ];
+        const matchedUsers = (await this.dataSource.query(matchedUsersQuery, matchedUsersParams)) || [];
+        const totalUsersQuery = `
+      SELECT DISTINCT
+        session.session_id as sessionId,
+        session.distinct_id as distinctId,
+        session.browser as browser,
+        session.os as os,
+        session.device as device,
+        session.language as language,
+        session.country as country,
+        session.region as region,
+        session.city as city,
+        session.created_at as createdAt
+      FROM website_event
+      ${joinSessionClauseForUsers}
+      WHERE website_event.website_id = ?
+        AND website_event.created_at BETWEEN ? AND ?
+        ${filterConditions}
+      ORDER BY session.created_at DESC
+      LIMIT 500
+    `;
+        const totalUsersParams = [
+            websiteId,
+            startDate,
+            endDate,
+            ...filterParams,
+        ];
+        const totalUsers = (await this.dataSource.query(totalUsersQuery, totalUsersParams)) || [];
         return {
             num: Number(numResult.num) || 0,
             total: Number(totalResult.total) || 0,
+            numUsers: matchedUsers,
+            totalUsers: totalUsers,
         };
     }
     async getRevenue(websiteId, parameters, filters = {}) {

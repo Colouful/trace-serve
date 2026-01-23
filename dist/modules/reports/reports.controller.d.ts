@@ -32,6 +32,8 @@ export declare class ReportsController {
     getGoal(reportDto: GoalRequestDto, user?: any): Promise<{
         num: number;
         total: number;
+        numUsers: any;
+        totalUsers: any;
     }>;
     getRevenue(reportDto: BreakdownRequestDto, user?: any): Promise<{
         chart: any[];

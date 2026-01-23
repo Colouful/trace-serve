@@ -39,6 +39,8 @@ export declare class ReportsService {
     getGoal(websiteId: string, parameters: GoalParametersDto, filters?: Record<string, any>): Promise<{
         num: number;
         total: number;
+        numUsers: any;
+        totalUsers: any;
     }>;
     getRevenue(websiteId: string, parameters: BreakdownParametersDto, filters?: Record<string, any>): Promise<{
         chart: any[];

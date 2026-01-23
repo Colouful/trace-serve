@@ -751,10 +751,82 @@ export class ReportsService {
     const numResult = numResults?.[0] || { num: 0 };
     const totalResult = totalResults?.[0] || { total: 0 };
 
+    // 查询匹配目标的用户基础信息（distinct session）
+    const joinSessionClauseForUsers =
+      'LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id';
+    const matchedUsersQuery = `
+      SELECT DISTINCT
+        session.session_id as sessionId,
+        session.distinct_id as distinctId,
+        session.browser as browser,
+        session.os as os,
+        session.device as device,
+        session.language as language,
+        session.country as country,
+        session.region as region,
+        session.city as city,
+        session.created_at as createdAt
+      FROM website_event
+      ${joinSessionClauseForUsers}
+      WHERE website_event.website_id = ?
+        AND website_event.created_at BETWEEN ? AND ?
+        AND website_event.event_type = ?
+        AND website_event.${column} = ?
+        ${filterConditions}
+      ORDER BY session.created_at DESC
+      LIMIT 500
+    `;
+
+    const matchedUsersParams: any[] = [
+      websiteId,
+      startDate,
+      endDate,
+      eventType,
+      value,
+      ...filterParams,
+    ];
+
+    const matchedUsers =
+      (await this.dataSource.query(matchedUsersQuery, matchedUsersParams)) || [];
+
+    // 查询全部用户基础信息（distinct session）
+    const totalUsersQuery = `
+      SELECT DISTINCT
+        session.session_id as sessionId,
+        session.distinct_id as distinctId,
+        session.browser as browser,
+        session.os as os,
+        session.device as device,
+        session.language as language,
+        session.country as country,
+        session.region as region,
+        session.city as city,
+        session.created_at as createdAt
+      FROM website_event
+      ${joinSessionClauseForUsers}
+      WHERE website_event.website_id = ?
+        AND website_event.created_at BETWEEN ? AND ?
+        ${filterConditions}
+      ORDER BY session.created_at DESC
+      LIMIT 500
+    `;
+
+    const totalUsersParams: any[] = [
+      websiteId,
+      startDate,
+      endDate,
+      ...filterParams,
+    ];
+
+    const totalUsers =
+      (await this.dataSource.query(totalUsersQuery, totalUsersParams)) || [];
+
     // 返回结果，即使没有数据也返回默认值，这样前端可以显示转化率等信息
     return {
       num: Number(numResult.num) || 0,
       total: Number(totalResult.total) || 0,
+      numUsers: matchedUsers,
+      totalUsers: totalUsers,
     };
   }
 
