@@ -326,7 +326,7 @@ let ReportsService = class ReportsService {
             ...whereParams,
         ];
         const results = await this.dataSource.query(query, queryParams);
-        return results.map((row) => {
+        const formattedResults = results.map((row) => {
             const items = [];
             for (let i = 1; i <= steps; i++) {
                 const value = row[`e${i}`];
@@ -345,6 +345,53 @@ let ReportsService = class ReportsService {
                 count: Number(row.count) || 0,
             };
         });
+        const urlSet = new Set();
+        formattedResults.forEach((result) => {
+            result.items.forEach((item) => {
+                if (item && item.startsWith('/')) {
+                    urlSet.add(item);
+                }
+            });
+        });
+        if (urlSet.size === 0) {
+            return formattedResults.map((result) => ({
+                ...result,
+                pageTitleItems: result.items.map(() => null),
+            }));
+        }
+        const urls = Array.from(urlSet);
+        const placeholders = urls.map(() => '?').join(', ');
+        const titleQuery = `
+      SELECT t.url_path as urlPath, t.page_title as pageTitle
+      FROM website_event t
+      INNER JOIN (
+        SELECT url_path, MAX(created_at) as max_time
+        FROM website_event
+        WHERE website_id = ?
+          AND created_at BETWEEN ? AND ?
+          AND url_path IN (${placeholders})
+          AND page_title IS NOT NULL AND page_title != ''
+        GROUP BY url_path
+      ) m ON m.url_path = t.url_path AND m.max_time = t.created_at
+      WHERE t.website_id = ?
+    `;
+        const titleRows = await this.dataSource.query(titleQuery, [
+            websiteId,
+            startDate,
+            endDate,
+            ...urls,
+            websiteId,
+        ]);
+        const titleMap = new Map();
+        titleRows.forEach((row) => {
+            if (row.urlPath && row.pageTitle && !titleMap.has(row.urlPath)) {
+                titleMap.set(row.urlPath, row.pageTitle);
+            }
+        });
+        return formattedResults.map((result) => ({
+            ...result,
+            pageTitleItems: result.items.map((item) => titleMap.get(item) || null),
+        }));
     }
     async getAttribution(websiteId, parameters, filters = {}) {
         return [];
