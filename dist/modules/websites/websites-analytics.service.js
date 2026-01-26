@@ -608,6 +608,7 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             'event.url_path as urlPath',
             'event.url_query as urlQuery',
             'event.referrer_domain as referrerDomain',
+            'event.page_title as pageTitle',
             'event.event_id as eventId',
             'event.event_type as eventType',
             'event.event_name as eventName',

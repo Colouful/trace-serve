@@ -587,17 +587,25 @@ let ReportsService = class ReportsService {
         const totalResult = totalResults?.[0] || { total: 0 };
         const joinSessionClauseForUsers = 'LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id';
         const matchedUsersQuery = `
-      SELECT DISTINCT
+      SELECT
         session.session_id as sessionId,
+        session.session_id as id,
         session.distinct_id as distinctId,
+        session.website_id as websiteId,
+        website_event.hostname as hostname,
         session.browser as browser,
         session.os as os,
         session.device as device,
+        session.screen as screen,
         session.language as language,
         session.country as country,
         session.region as region,
         session.city as city,
-        session.created_at as createdAt
+        MIN(website_event.created_at) as firstAt,
+        MAX(website_event.created_at) as lastAt,
+        COUNT(DISTINCT website_event.visit_id) as visits,
+        SUM(CASE WHEN website_event.event_type = 1 THEN 1 ELSE 0 END) as views,
+        MAX(website_event.created_at) as createdAt
       FROM website_event
       ${joinSessionClauseForUsers}
       WHERE website_event.website_id = ?
@@ -605,7 +613,20 @@ let ReportsService = class ReportsService {
         AND website_event.event_type = ?
         AND website_event.${column} = ?
         ${filterConditions}
-      ORDER BY session.created_at DESC
+      GROUP BY
+        session.session_id,
+        session.distinct_id,
+        session.website_id,
+        website_event.hostname,
+        session.browser,
+        session.os,
+        session.device,
+        session.screen,
+        session.language,
+        session.country,
+        session.region,
+        session.city
+      ORDER BY MAX(website_event.created_at) DESC
       LIMIT 500
     `;
         const matchedUsersParams = [
@@ -618,23 +639,44 @@ let ReportsService = class ReportsService {
         ];
         const matchedUsers = (await this.dataSource.query(matchedUsersQuery, matchedUsersParams)) || [];
         const totalUsersQuery = `
-      SELECT DISTINCT
+      SELECT
         session.session_id as sessionId,
+        session.session_id as id,
         session.distinct_id as distinctId,
+        session.website_id as websiteId,
+        website_event.hostname as hostname,
         session.browser as browser,
         session.os as os,
         session.device as device,
+        session.screen as screen,
         session.language as language,
         session.country as country,
         session.region as region,
         session.city as city,
-        session.created_at as createdAt
+        MIN(website_event.created_at) as firstAt,
+        MAX(website_event.created_at) as lastAt,
+        COUNT(DISTINCT website_event.visit_id) as visits,
+        SUM(CASE WHEN website_event.event_type = 1 THEN 1 ELSE 0 END) as views,
+        MAX(website_event.created_at) as createdAt
       FROM website_event
       ${joinSessionClauseForUsers}
       WHERE website_event.website_id = ?
         AND website_event.created_at BETWEEN ? AND ?
         ${filterConditions}
-      ORDER BY session.created_at DESC
+      GROUP BY
+        session.session_id,
+        session.distinct_id,
+        session.website_id,
+        website_event.hostname,
+        session.browser,
+        session.os,
+        session.device,
+        session.screen,
+        session.language,
+        session.country,
+        session.region,
+        session.city
+      ORDER BY MAX(website_event.created_at) DESC
       LIMIT 500
     `;
         const totalUsersParams = [
