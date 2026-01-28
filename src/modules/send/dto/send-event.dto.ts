@@ -38,6 +38,16 @@ export class SendEventDto {
     userAgent?: string;
     timestamp?: number;
     id?: string;
+    eventId?: string;
+    duration?: number | string;
+    durationId?: string;
+    currentDurationId?: string;
+    preDurationId?: string;
+    event_id?: string;
+    duration_id?: string;
+    current_duration_id?: string;
+    pre_duration_id?: string;
+    extraInfos?: string | Record<string, any>;
     browser?: string;
     os?: string;
     device?: string;

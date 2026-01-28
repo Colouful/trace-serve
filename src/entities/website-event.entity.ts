@@ -110,6 +110,18 @@ export class WebsiteEvent {
   @Column({ name: 'event_name', type: 'varchar', length: 50, nullable: true })
   eventName?: string;
 
+  @Column({ name: 'duration', type: 'varchar', length: 12, nullable: true })
+  duration?: string;
+
+  @Column({ name: 'duration_id', type: 'varchar', length: 36, nullable: true })
+  durationId?: string;
+
+  @Column({ name: 'pre_duration_id', type: 'varchar', length: 36, nullable: true })
+  preDurationId?: string;
+
+  @Column({ name: 'extra_infos', type: 'varchar', length: 500, nullable: true })
+  extraInfos?: string;
+
   @Column({ type: 'varchar', length: 50, nullable: true })
   tag?: string;
 

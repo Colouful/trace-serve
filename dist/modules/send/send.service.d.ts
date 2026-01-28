@@ -27,6 +27,9 @@ export declare class SendService {
     private redisCacheService;
     constructor(websiteRepository: Repository<Website>, linkRepository: Repository<Link>, pixelRepository: Repository<Pixel>, sessionRepository: Repository<Session>, websiteEventRepository: Repository<WebsiteEvent>, eventDataRepository: Repository<EventData>, sessionDataRepository: Repository<SessionData>, revenueRepository: Repository<Revenue>, dataSource: DataSource, jwtService: JwtService, configService: ConfigService, redisCacheService: RedisCacheService);
     private normalizeHost;
+    private normalizeId;
+    private normalizeDurationValue;
+    private normalizeExtraInfos;
     private extractReportedHost;
     private getWebsiteDomainCached;
     private isDomainMatch;

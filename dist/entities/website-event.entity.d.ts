@@ -25,6 +25,10 @@ export declare class WebsiteEvent {
     twclid?: string;
     eventType: number;
     eventName?: string;
+    duration?: string;
+    durationId?: string;
+    preDurationId?: string;
+    extraInfos?: string;
     tag?: string;
     hostname?: string;
     session: Session;

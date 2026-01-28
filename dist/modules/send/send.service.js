@@ -74,6 +74,48 @@ let SendService = class SendService {
             return null;
         }
     }
+    normalizeId(value) {
+        if (typeof value !== 'string') {
+            return null;
+        }
+        const trimmed = value.trim();
+        return trimmed ? trimmed : null;
+    }
+    normalizeDurationValue(value) {
+        if (value === null || value === undefined) {
+            return null;
+        }
+        if (typeof value === 'number' && Number.isFinite(value)) {
+            return `${Math.max(0, Math.floor(value))}`;
+        }
+        if (typeof value === 'string') {
+            const trimmed = value.trim();
+            if (!trimmed) {
+                return null;
+            }
+            const parsed = Number(trimmed);
+            if (Number.isFinite(parsed)) {
+                return `${Math.max(0, Math.floor(parsed))}`;
+            }
+            return trimmed;
+        }
+        return null;
+    }
+    normalizeExtraInfos(value) {
+        if (value === null || value === undefined) {
+            return null;
+        }
+        if (typeof value === 'string') {
+            const trimmed = value.trim();
+            return trimmed ? trimmed : null;
+        }
+        try {
+            return JSON.stringify(value);
+        }
+        catch {
+            return null;
+        }
+    }
     extractReportedHost(payloadHostname, payloadUrl, payloadReferrer, request) {
         const candidates = [
             payloadHostname,
@@ -121,7 +163,7 @@ let SendService = class SendService {
     }
     async sendEvent(sendEventDto, request) {
         const { type, payload } = sendEventDto;
-        const { website: websiteId, pixel: pixelId, link: linkId, hostname, screen, language, url, referrer, name, data, title, tag, timestamp, id, } = payload;
+        const { website: websiteId, pixel: pixelId, link: linkId, hostname, screen, language, url, referrer, name, data, title, tag, timestamp, id, eventId, duration, durationId, currentDurationId, preDurationId, extraInfos, } = payload;
         const sourceId = websiteId || pixelId || linkId;
         if (!sourceId) {
             throw new common_1.BadRequestException('Exactly one of website, link, or pixel must be provided');
@@ -295,7 +337,24 @@ let SendService = class SendService {
                     : name
                         ? EventTypes_1.EVENT_TYPE.CUSTOM_EVENT
                         : EventTypes_1.EVENT_TYPE.PAGE_VIEW;
-            const websiteEventId = (0, uuid_util_1.uuid)();
+            const rawEventId = eventId ?? payload.event_id;
+            const rawDurationId = durationId ??
+                currentDurationId ??
+                payload.duration_id ??
+                payload.current_duration_id;
+            const rawPreDurationId = preDurationId ?? payload.pre_duration_id;
+            const rawExtraInfos = extraInfos ?? payload.extra_infos;
+            const normalizedEventId = this.normalizeId(rawEventId) || (0, uuid_util_1.uuid)();
+            const normalizedDurationId = this.normalizeId(rawDurationId) || normalizedEventId;
+            const normalizedPreDurationId = this.normalizeId(rawPreDurationId);
+            const previousDurationId = normalizedPreDurationId;
+            const durationValue = this.normalizeDurationValue(duration ?? payload.duration);
+            const extraInfosValue = this.normalizeExtraInfos(rawExtraInfos);
+            const isSameDurationId = previousDurationId && previousDurationId === normalizedDurationId;
+            const currentDuration = durationValue && (!previousDurationId || isSameDurationId)
+                ? durationValue
+                : null;
+            const websiteEventId = normalizedEventId;
             const websiteEvent = this.websiteEventRepository.create({
                 id: websiteEventId,
                 websiteId: sourceId,
@@ -320,11 +379,21 @@ let SendService = class SendService {
                 lifatid,
                 twclid,
                 eventName: name ? name.substring(0, Constants_1.EVENT_NAME_LENGTH) : null,
+                duration: currentDuration?.substring(0, 12),
+                durationId: normalizedDurationId?.substring(0, 36),
+                preDurationId: normalizedPreDurationId?.substring(0, 36),
+                extraInfos: extraInfosValue?.substring(0, 500),
                 tag,
                 hostname: hostname || urlDomain,
                 createdAt,
             });
             await this.websiteEventRepository.save(websiteEvent);
+            if (eventType === EventTypes_1.EVENT_TYPE.PAGE_VIEW &&
+                durationValue &&
+                previousDurationId &&
+                !isSameDurationId) {
+                await this.websiteEventRepository.update({ websiteId: sourceId, durationId: previousDurationId }, { duration: durationValue?.substring(0, 12) });
+            }
             if (data) {
                 const jsonKeys = (0, data_util_1.flattenJSON)(data);
                 const eventDataRecords = jsonKeys.map((keyValue) => ({

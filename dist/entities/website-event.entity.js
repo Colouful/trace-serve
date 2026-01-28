@@ -133,6 +133,22 @@ __decorate([
     __metadata("design:type", String)
 ], WebsiteEvent.prototype, "eventName", void 0);
 __decorate([
+    (0, typeorm_1.Column)({ name: 'duration', type: 'varchar', length: 12, nullable: true }),
+    __metadata("design:type", String)
+], WebsiteEvent.prototype, "duration", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ name: 'duration_id', type: 'varchar', length: 36, nullable: true }),
+    __metadata("design:type", String)
+], WebsiteEvent.prototype, "durationId", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ name: 'pre_duration_id', type: 'varchar', length: 36, nullable: true }),
+    __metadata("design:type", String)
+], WebsiteEvent.prototype, "preDurationId", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ name: 'extra_infos', type: 'varchar', length: 500, nullable: true }),
+    __metadata("design:type", String)
+], WebsiteEvent.prototype, "extraInfos", void 0);
+__decorate([
     (0, typeorm_1.Column)({ type: 'varchar', length: 50, nullable: true }),
     __metadata("design:type", String)
 ], WebsiteEvent.prototype, "tag", void 0);
