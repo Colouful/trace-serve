@@ -794,6 +794,7 @@ export class WebsitesAnalyticsService {
         'event.event_type as eventType',
         'event.event_name as eventName',
         'event.visit_id as visitId',
+        'event.duration as duration',
       ])
       .where('event.website_id = :websiteId', { websiteId })
       .andWhere('event.session_id = :sessionId', { sessionId })
