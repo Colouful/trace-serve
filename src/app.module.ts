@@ -28,6 +28,7 @@ import { SegmentsModule } from './modules/segments/segments.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { ScriptsModule } from './modules/scripts/scripts.module';
 import { PermissionsModule } from './common/services/permissions.module';
+import { TrackingModule } from './modules/tracking/tracking.module';
 
 const envFilePath = [];
 export const SPEED_ENV = process.env.SPEED_ENV || 'dev';
@@ -91,6 +92,7 @@ if (SPEED_ENV === 'prod') {
     ReportsModule,
     ScriptsModule,
     PermissionsModule,
+    TrackingModule,
   ],
   controllers: [AppController],
   providers: [

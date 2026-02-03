@@ -27,4 +27,7 @@ __exportStar(require("./session-data.entity"), exports);
 __exportStar(require("./report.entity"), exports);
 __exportStar(require("./segment.entity"), exports);
 __exportStar(require("./revenue.entity"), exports);
+__exportStar(require("./event-dictionary.entity"), exports);
+__exportStar(require("./event-dictionary-param.entity"), exports);
+__exportStar(require("./event-dictionary-audit.entity"), exports);
 //# sourceMappingURL=index.js.map

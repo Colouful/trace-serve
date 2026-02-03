@@ -12,3 +12,6 @@ export * from './session-data.entity';
 export * from './report.entity';
 export * from './segment.entity';
 export * from './revenue.entity';
+export * from './event-dictionary.entity';
+export * from './event-dictionary-param.entity';
+export * from './event-dictionary-audit.entity';
