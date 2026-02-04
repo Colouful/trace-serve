@@ -234,11 +234,20 @@ export class WebsitesAnalyticsService {
         'COUNT(DISTINCT event.visitId) as visits',
         'SUM(CASE WHEN event.eventType = 1 THEN 1 ELSE 0 END) as views',
         'MAX(event.createdAt) as createdAt',
+        // ✅ 添加业务用户信息字段
+        'MAX(CASE WHEN sd.dataKey = "userName" THEN sd.stringValue END) as userName',
+        'MAX(CASE WHEN sd.dataKey = "tenantName" THEN sd.stringValue END) as tenantName',
       ])
       .innerJoin(
         'session',
         'session',
         'session.id = event.sessionId AND session.websiteId = event.websiteId',
+      )
+      // ✅ LEFT JOIN session_data 表获取业务用户信息
+      .leftJoin(
+        'session_data',
+        'sd',
+        'sd.sessionId = session.id AND sd.websiteId = session.websiteId AND sd.dataKey IN ("userName", "tenantName")',
       )
       .where('event.websiteId = :websiteId', { websiteId })
       .andWhere('event.createdAt BETWEEN :startDate AND :endDate', {
@@ -317,11 +326,20 @@ export class WebsitesAnalyticsService {
         'SUM(CASE WHEN event.eventType = 1 THEN 1 ELSE 0 END) as views',
         'SUM(CASE WHEN event.eventType = 2 THEN 1 ELSE 0 END) as events',
         'TIMESTAMPDIFF(SECOND, MIN(event.createdAt), MAX(event.createdAt)) as totaltime',
+        // ✅ 添加业务用户信息字段
+        'MAX(CASE WHEN sd.dataKey = "userName" THEN sd.stringValue END) as userName',
+        'MAX(CASE WHEN sd.dataKey = "tenantName" THEN sd.stringValue END) as tenantName',
       ])
       .innerJoin(
         'session',
         'session',
         'session.id = event.sessionId AND session.websiteId = event.websiteId',
+      )
+      // ✅ LEFT JOIN session_data 表获取业务用户信息
+      .leftJoin(
+        'session_data',
+        'sd',
+        'sd.sessionId = session.id AND sd.websiteId = session.websiteId AND sd.dataKey IN ("userName", "tenantName")',
       )
       .where('event.websiteId = :websiteId', { websiteId })
       .andWhere('event.sessionId = :sessionId', { sessionId })

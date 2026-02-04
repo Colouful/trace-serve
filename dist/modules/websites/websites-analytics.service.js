@@ -190,8 +190,11 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             'COUNT(DISTINCT event.visitId) as visits',
             'SUM(CASE WHEN event.eventType = 1 THEN 1 ELSE 0 END) as views',
             'MAX(event.createdAt) as createdAt',
+            'MAX(CASE WHEN sd.dataKey = "userName" THEN sd.stringValue END) as userName',
+            'MAX(CASE WHEN sd.dataKey = "tenantName" THEN sd.stringValue END) as tenantName',
         ])
             .innerJoin('session', 'session', 'session.id = event.sessionId AND session.websiteId = event.websiteId')
+            .leftJoin('session_data', 'sd', 'sd.sessionId = session.id AND sd.websiteId = session.websiteId AND sd.dataKey IN ("userName", "tenantName")')
             .where('event.websiteId = :websiteId', { websiteId })
             .andWhere('event.createdAt BETWEEN :startDate AND :endDate', {
             startDate,
@@ -257,8 +260,11 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             'SUM(CASE WHEN event.eventType = 1 THEN 1 ELSE 0 END) as views',
             'SUM(CASE WHEN event.eventType = 2 THEN 1 ELSE 0 END) as events',
             'TIMESTAMPDIFF(SECOND, MIN(event.createdAt), MAX(event.createdAt)) as totaltime',
+            'MAX(CASE WHEN sd.dataKey = "userName" THEN sd.stringValue END) as userName',
+            'MAX(CASE WHEN sd.dataKey = "tenantName" THEN sd.stringValue END) as tenantName',
         ])
             .innerJoin('session', 'session', 'session.id = event.sessionId AND session.websiteId = event.websiteId')
+            .leftJoin('session_data', 'sd', 'sd.sessionId = session.id AND sd.websiteId = session.websiteId AND sd.dataKey IN ("userName", "tenantName")')
             .where('event.websiteId = :websiteId', { websiteId })
             .andWhere('event.sessionId = :sessionId', { sessionId })
             .groupBy('session.id')
