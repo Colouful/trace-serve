@@ -519,6 +519,42 @@ export class TrackingService {
     }));
   }
 
+  async getEventKeysByStatus(websiteId: string) {
+    const rows = await this.eventDictionaryRepository
+      .createQueryBuilder('event')
+      .select(['event.eventKey', 'event.status'])
+      .where('event.website_id = :websiteId', { websiteId })
+      .andWhere('event.status IN (:...statuses)', {
+        statuses: [
+          EventDictionaryStatus.Active,
+          EventDictionaryStatus.Deprecated,
+          EventDictionaryStatus.Archived,
+          EventDictionaryStatus.Draft,
+        ],
+      })
+      .orderBy('event.event_key', 'ASC')
+      .getMany();
+
+    const activeKeys: string[] = [];
+    const deprecateKeys: string[] = [];
+    const archivedKeys: string[] = [];
+    const draftKeys: string[] = [];
+
+    for (const row of rows) {
+      if (row.status === EventDictionaryStatus.Active) {
+        activeKeys.push(row.eventKey);
+      } else if (row.status === EventDictionaryStatus.Deprecated) {
+        deprecateKeys.push(row.eventKey);
+      } else if (row.status === EventDictionaryStatus.Archived) {
+        archivedKeys.push(row.eventKey);
+      } else if (row.status === EventDictionaryStatus.Draft) {
+        draftKeys.push(row.eventKey);
+      }
+    }
+
+    return { activeKeys, deprecateKeys, archivedKeys, draftKeys };
+  }
+
   async getAuditLogs(
     websiteId: string,
     page: number = 1,

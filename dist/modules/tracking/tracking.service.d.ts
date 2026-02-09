@@ -57,6 +57,12 @@ export declare class TrackingService {
         zh_name: string;
         en_name: string;
     }[]>;
+    getEventKeysByStatus(websiteId: string): Promise<{
+        activeKeys: string[];
+        deprecateKeys: string[];
+        archivedKeys: string[];
+        draftKeys: string[];
+    }>;
     getAuditLogs(websiteId: string, page?: number, pageSize?: number, action?: string, eventKey?: string): Promise<{
         data: EventDictionaryAudit[];
         count: number;

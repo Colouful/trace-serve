@@ -17,6 +17,7 @@ const common_1 = require("@nestjs/common");
 const swagger_1 = require("@nestjs/swagger");
 const jwt_guard_1 = require("../../core/guard/jwt.guard");
 const current_user_decorator_1 = require("../../common/decorators/current-user.decorator");
+const public_decorator_1 = require("../../common/public.decorator");
 const websites_service_1 = require("../websites/websites.service");
 const tracking_service_1 = require("./tracking.service");
 const create_event_dictionary_dto_1 = require("./dto/create-event-dictionary.dto");
@@ -221,6 +222,10 @@ let TrackingController = class TrackingController {
             updatedAfter,
         });
     }
+    async getActiveKeys(query, user) {
+        const websiteId = this.normalizeWebsiteId(query.website_id || query.websiteId);
+        return this.trackingService.getEventKeysByStatus(websiteId);
+    }
     async audit(query, user) {
         const websiteId = this.normalizeWebsiteId(query.website_id || query.websiteId);
         await this.assertCanView(user, websiteId);
@@ -397,6 +402,17 @@ __decorate([
     __metadata("design:paramtypes", [Object, Object]),
     __metadata("design:returntype", Promise)
 ], TrackingController.prototype, "getDictionaryMapping", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({ summary: '获取生效埋点 Key 列表' }),
+    (0, public_decorator_1.Public)(),
+    (0, common_1.Get)('dict/keys'),
+    (0, swagger_1.ApiQuery)({ name: 'website_id', required: true, type: String }),
+    __param(0, (0, common_1.Query)()),
+    __param(1, (0, current_user_decorator_1.CurrentUser)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", Promise)
+], TrackingController.prototype, "getActiveKeys", null);
 __decorate([
     (0, swagger_1.ApiOperation)({ summary: '审计日志' }),
     (0, common_1.Get)('audit'),

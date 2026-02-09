@@ -19,6 +19,7 @@ import {
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../core/guard/jwt.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Public } from '../../common/public.decorator';
 import { WebsitesService } from '../websites/websites.service';
 import { TrackingService } from './tracking.service';
 import { CreateEventDictionaryDto } from './dto/create-event-dictionary.dto';
@@ -400,6 +401,21 @@ export class TrackingController {
       updatedAfter,
     });
   }
+
+  @ApiOperation({ summary: '获取生效埋点 Key 列表' })
+  @Public()
+  @Get('dict/keys')
+  @ApiQuery({ name: 'website_id', required: true, type: String })
+  async getActiveKeys(
+    @Query() query: Record<string, any>,
+    @CurrentUser() user?: any,
+  ) {
+    const websiteId = this.normalizeWebsiteId(
+      query.website_id || query.websiteId,
+    );
+    return this.trackingService.getEventKeysByStatus(websiteId);
+  }
+
 
   @ApiOperation({ summary: '审计日志' })
   @Get('audit')

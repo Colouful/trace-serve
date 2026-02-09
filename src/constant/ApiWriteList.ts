@@ -23,6 +23,7 @@ export const JWT_IGNORE_LIST: Array<string> = [
   // '/api/config', // 配置接口 - 已移除！该接口需要认证才能访问，前端项目可通过携带 token 访问
   '/api/heartbeat', // 心跳接口
   '/api/send', // 数据上报接口
+  '/api/tracking/dict/keys', // 埋点字典生效Key列表（公开）
   '/api/share/:shareId', // 分享接口（通过 shareToken 验证）
   '/api/scripts/telemetry', // Telemetry脚本接口
   '/api/script.js', // 追踪脚本接口

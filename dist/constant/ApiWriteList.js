@@ -17,6 +17,7 @@ exports.JWT_IGNORE_LIST = [
     '/api/auth/login',
     '/api/heartbeat',
     '/api/send',
+    '/api/tracking/dict/keys',
     '/api/share/:shareId',
     '/api/scripts/telemetry',
     '/api/script.js',
