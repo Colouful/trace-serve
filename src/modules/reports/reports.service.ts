@@ -199,6 +199,16 @@ export class ReportsService {
       filterConditions += ' AND session.device = ?';
       filterParams.push(filters.device);
     }
+    if (filters.user_name) {
+      filterConditions +=
+        " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'userName' LIMIT 1) = ?";
+      filterParams.push(filters.user_name);
+    }
+    if (filters.tenant_name) {
+      filterConditions +=
+        " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'tenantName' LIMIT 1) = ?";
+      filterParams.push(filters.tenant_name);
+    }
 
     // 构建 JOIN session 子句
     const joinSessionClause = needJoinSession
@@ -315,6 +325,16 @@ export class ReportsService {
     if (filters.device) {
       filterConditions += ' AND session.device = ?';
       filterParams.push(filters.device);
+    }
+    if (filters.user_name) {
+      filterConditions +=
+        " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = e1.session_id AND sd.website_id = e1.website_id AND sd.data_key = 'userName' LIMIT 1) = ?";
+      filterParams.push(filters.user_name);
+    }
+    if (filters.tenant_name) {
+      filterConditions +=
+        " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = e1.session_id AND sd.website_id = e1.website_id AND sd.data_key = 'tenantName' LIMIT 1) = ?";
+      filterParams.push(filters.tenant_name);
     }
 
     // 是否需要 join session
@@ -545,6 +565,16 @@ export class ReportsService {
         conditions += ' AND session.device = ?';
         params.push(filters.device);
       }
+      if (filters.user_name) {
+        conditions +=
+          ` AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = ${tableAlias}.session_id AND sd.website_id = ${tableAlias}.website_id AND sd.data_key = 'userName' LIMIT 1) = ?`;
+        params.push(filters.user_name);
+      }
+      if (filters.tenant_name) {
+        conditions +=
+          ` AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = ${tableAlias}.session_id AND sd.website_id = ${tableAlias}.website_id AND sd.data_key = 'tenantName' LIMIT 1) = ?`;
+        params.push(filters.tenant_name);
+      }
 
       return { conditions, params };
     };
@@ -750,6 +780,16 @@ export class ReportsService {
     if (filters.device) {
       filterConditions += ' AND session.device = ?';
       filterParams.push(filters.device);
+    }
+    if (filters.user_name) {
+      filterConditions +=
+        " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'userName' LIMIT 1) = ?";
+      filterParams.push(filters.user_name);
+    }
+    if (filters.tenant_name) {
+      filterConditions +=
+        " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'tenantName' LIMIT 1) = ?";
+      filterParams.push(filters.tenant_name);
     }
 
     // 是否需要 join session（如果有 session 相关的过滤条件）
@@ -992,6 +1032,16 @@ export class ReportsService {
       filterConditions += ' AND session.device = ?';
       filterParams.push(filters.device);
     }
+    if (filters.user_name) {
+      filterConditions +=
+        " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'userName' LIMIT 1) = ?";
+      filterParams.push(filters.user_name);
+    }
+    if (filters.tenant_name) {
+      filterConditions +=
+        " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'tenantName' LIMIT 1) = ?";
+      filterParams.push(filters.tenant_name);
+    }
 
     // 是否需要 join session
     const needJoinSession =
@@ -1095,6 +1145,16 @@ export class ReportsService {
     if (filters.device) {
       filterConditions += ' AND session.device = ?';
       filterParams.push(filters.device);
+    }
+    if (filters.user_name) {
+      filterConditions +=
+        " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'userName' LIMIT 1) = ?";
+      filterParams.push(filters.user_name);
+    }
+    if (filters.tenant_name) {
+      filterConditions +=
+        " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'tenantName' LIMIT 1) = ?";
+      filterParams.push(filters.tenant_name);
     }
 
     // 是否需要 join session

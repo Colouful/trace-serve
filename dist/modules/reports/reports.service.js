@@ -162,6 +162,16 @@ let ReportsService = class ReportsService {
             filterConditions += ' AND session.device = ?';
             filterParams.push(filters.device);
         }
+        if (filters.user_name) {
+            filterConditions +=
+                " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'userName' LIMIT 1) = ?";
+            filterParams.push(filters.user_name);
+        }
+        if (filters.tenant_name) {
+            filterConditions +=
+                " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'tenantName' LIMIT 1) = ?";
+            filterParams.push(filters.tenant_name);
+        }
         const joinSessionClause = needJoinSession
             ? 'LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
             : '';
@@ -256,6 +266,16 @@ let ReportsService = class ReportsService {
         if (filters.device) {
             filterConditions += ' AND session.device = ?';
             filterParams.push(filters.device);
+        }
+        if (filters.user_name) {
+            filterConditions +=
+                " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = e1.session_id AND sd.website_id = e1.website_id AND sd.data_key = 'userName' LIMIT 1) = ?";
+            filterParams.push(filters.user_name);
+        }
+        if (filters.tenant_name) {
+            filterConditions +=
+                " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = e1.session_id AND sd.website_id = e1.website_id AND sd.data_key = 'tenantName' LIMIT 1) = ?";
+            filterParams.push(filters.tenant_name);
         }
         const needJoinSession = filters.country || filters.browser || filters.os || filters.device;
         const joinSessionClause = needJoinSession
@@ -432,6 +452,16 @@ let ReportsService = class ReportsService {
                 conditions += ' AND session.device = ?';
                 params.push(filters.device);
             }
+            if (filters.user_name) {
+                conditions +=
+                    ` AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = ${tableAlias}.session_id AND sd.website_id = ${tableAlias}.website_id AND sd.data_key = 'userName' LIMIT 1) = ?`;
+                params.push(filters.user_name);
+            }
+            if (filters.tenant_name) {
+                conditions +=
+                    ` AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = ${tableAlias}.session_id AND sd.website_id = ${tableAlias}.website_id AND sd.data_key = 'tenantName' LIMIT 1) = ?`;
+                params.push(filters.tenant_name);
+            }
             return { conditions, params };
         };
         const needJoinSession = filters.country || filters.browser || filters.os || filters.device;
@@ -591,6 +621,16 @@ let ReportsService = class ReportsService {
         if (filters.device) {
             filterConditions += ' AND session.device = ?';
             filterParams.push(filters.device);
+        }
+        if (filters.user_name) {
+            filterConditions +=
+                " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'userName' LIMIT 1) = ?";
+            filterParams.push(filters.user_name);
+        }
+        if (filters.tenant_name) {
+            filterConditions +=
+                " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'tenantName' LIMIT 1) = ?";
+            filterParams.push(filters.tenant_name);
         }
         const needJoinSession = filters.country || filters.browser || filters.os || filters.device;
         const joinSessionClause = needJoinSession
@@ -791,6 +831,16 @@ let ReportsService = class ReportsService {
             filterConditions += ' AND session.device = ?';
             filterParams.push(filters.device);
         }
+        if (filters.user_name) {
+            filterConditions +=
+                " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'userName' LIMIT 1) = ?";
+            filterParams.push(filters.user_name);
+        }
+        if (filters.tenant_name) {
+            filterConditions +=
+                " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'tenantName' LIMIT 1) = ?";
+            filterParams.push(filters.tenant_name);
+        }
         const needJoinSession = filters.country || filters.browser || filters.os || filters.device;
         const joinSessionClause = needJoinSession
             ? 'LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
@@ -874,6 +924,16 @@ let ReportsService = class ReportsService {
         if (filters.device) {
             filterConditions += ' AND session.device = ?';
             filterParams.push(filters.device);
+        }
+        if (filters.user_name) {
+            filterConditions +=
+                " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'userName' LIMIT 1) = ?";
+            filterParams.push(filters.user_name);
+        }
+        if (filters.tenant_name) {
+            filterConditions +=
+                " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'tenantName' LIMIT 1) = ?";
+            filterParams.push(filters.tenant_name);
         }
         const needJoinSession = filters.country || filters.browser || filters.os || filters.device;
         const joinSessionClause = needJoinSession
