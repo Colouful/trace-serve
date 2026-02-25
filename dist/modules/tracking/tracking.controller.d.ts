@@ -47,6 +47,12 @@ export declare class TrackingController {
         zh_name: string;
         en_name: string;
     }[]>;
+    getActiveKeys(query: Record<string, any>, user?: any): Promise<{
+        activeKeys: string[];
+        deprecateKeys: string[];
+        archivedKeys: string[];
+        draftKeys: string[];
+    }>;
     audit(query: Record<string, any>, user?: any): Promise<{
         data: import("../../entities").EventDictionaryAudit[];
         count: number;

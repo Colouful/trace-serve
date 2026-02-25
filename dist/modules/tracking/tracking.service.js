@@ -384,6 +384,41 @@ let TrackingService = class TrackingService {
             en_name: row.enName,
         }));
     }
+    async getEventKeysByStatus(websiteId) {
+        const rows = await this.eventDictionaryRepository
+            .createQueryBuilder('event')
+            .select(['event.eventKey', 'event.status'])
+            .where('event.website_id = :websiteId', { websiteId })
+            .andWhere('event.status IN (:...statuses)', {
+            statuses: [
+                event_dictionary_entity_1.EventDictionaryStatus.Active,
+                event_dictionary_entity_1.EventDictionaryStatus.Deprecated,
+                event_dictionary_entity_1.EventDictionaryStatus.Archived,
+                event_dictionary_entity_1.EventDictionaryStatus.Draft,
+            ],
+        })
+            .orderBy('event.event_key', 'ASC')
+            .getMany();
+        const activeKeys = [];
+        const deprecateKeys = [];
+        const archivedKeys = [];
+        const draftKeys = [];
+        for (const row of rows) {
+            if (row.status === event_dictionary_entity_1.EventDictionaryStatus.Active) {
+                activeKeys.push(row.eventKey);
+            }
+            else if (row.status === event_dictionary_entity_1.EventDictionaryStatus.Deprecated) {
+                deprecateKeys.push(row.eventKey);
+            }
+            else if (row.status === event_dictionary_entity_1.EventDictionaryStatus.Archived) {
+                archivedKeys.push(row.eventKey);
+            }
+            else if (row.status === event_dictionary_entity_1.EventDictionaryStatus.Draft) {
+                draftKeys.push(row.eventKey);
+            }
+        }
+        return { activeKeys, deprecateKeys, archivedKeys, draftKeys };
+    }
     async getAuditLogs(websiteId, page = 1, pageSize = 20, action, eventKey) {
         const queryBuilder = this.eventDictionaryAuditRepository.createQueryBuilder('audit');
         queryBuilder.where('audit.website_id = :websiteId', { websiteId });
