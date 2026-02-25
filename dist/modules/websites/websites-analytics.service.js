@@ -107,6 +107,10 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
         return results.map((r) => ({ x: r.x, y: Number(r.y) }));
     }
     async getValues(websiteId, column, startDate, endDate, search) {
+        const SESSION_DATA_KEYS = ['userName', 'tenantName'];
+        if (SESSION_DATA_KEYS.includes(column)) {
+            return this.getSessionDataValueList(websiteId, column, startDate, endDate, search);
+        }
         const SESSION_COLUMNS = [
             'browser',
             'os',
@@ -170,7 +174,33 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             count: Number(r.count),
         }));
     }
-    async getWebsiteSessions(websiteId, startDate, endDate, page = 1, pageSize = 20, search) {
+    async getSessionDataValueList(websiteId, dataKey, startDate, endDate, search) {
+        const keyInDb = dataKey === 'userName' ? 'userName' : 'tenantName';
+        let searchCondition = '';
+        const queryParams = [websiteId, keyInDb, startDate, endDate];
+        if (search) {
+            searchCondition = 'AND sd.string_value LIKE ?';
+            queryParams.push(`%${search}%`);
+        }
+        const query = `
+      SELECT sd.string_value as value, COUNT(DISTINCT sd.session_id) as count
+      FROM session_data sd
+      INNER JOIN session s ON s.session_id = sd.session_id AND s.website_id = sd.website_id
+      INNER JOIN website_event e ON e.session_id = s.session_id AND e.website_id = s.website_id
+      WHERE sd.website_id = ? AND sd.data_key = ?
+        AND e.created_at BETWEEN ? AND ?
+        ${searchCondition}
+      GROUP BY sd.string_value
+      ORDER BY count DESC
+      LIMIT 10
+    `;
+        const results = await this.dataSource.query(query, queryParams);
+        return results.map((r) => ({
+            value: r.value,
+            count: Number(r.count),
+        }));
+    }
+    async getWebsiteSessions(websiteId, startDate, endDate, page = 1, pageSize = 20, search, userName, tenantName) {
         const queryBuilder = this.websiteEventRepository
             .createQueryBuilder('event')
             .select([
@@ -199,11 +229,7 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             .andWhere('event.createdAt BETWEEN :startDate AND :endDate', {
             startDate,
             endDate,
-        });
-        if (search) {
-            queryBuilder.andWhere('(session.distinctId LIKE :search OR session.city LIKE :search OR session.browser LIKE :search OR session.os LIKE :search OR session.device LIKE :search)', { search: `%${search}%` });
-        }
-        queryBuilder
+        })
             .groupBy('session.id')
             .addGroupBy('session.websiteId')
             .addGroupBy('event.hostname')
@@ -214,8 +240,17 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             .addGroupBy('session.language')
             .addGroupBy('session.country')
             .addGroupBy('session.region')
-            .addGroupBy('session.city')
-            .orderBy('MAX(event.createdAt)', 'DESC');
+            .addGroupBy('session.city');
+        if (search) {
+            queryBuilder.having('(session.distinctId LIKE :search OR session.city LIKE :search OR session.browser LIKE :search OR session.os LIKE :search OR session.device LIKE :search OR MAX(CASE WHEN sd.dataKey = "userName" THEN sd.stringValue END) LIKE :search OR MAX(CASE WHEN sd.dataKey = "tenantName" THEN sd.stringValue END) LIKE :search)', { search: `%${search}%` });
+        }
+        if (userName) {
+            queryBuilder.andHaving('MAX(CASE WHEN sd.dataKey = "userName" THEN sd.stringValue END) = :userName', { userName });
+        }
+        if (tenantName) {
+            queryBuilder.andHaving('MAX(CASE WHEN sd.dataKey = "tenantName" THEN sd.stringValue END) = :tenantName', { tenantName });
+        }
+        queryBuilder.orderBy('MAX(event.createdAt)', 'DESC');
         const skip = (page - 1) * pageSize;
         queryBuilder.skip(skip).take(pageSize);
         const [data, count] = await Promise.all([
@@ -990,6 +1025,16 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
         if (filters.device) {
             filterConditions += ' AND session.device = ?';
             filterParams.push(filters.device);
+        }
+        if (filters.user_name) {
+            filterConditions +=
+                ' AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = \'userName\' LIMIT 1) = ?';
+            filterParams.push(filters.user_name);
+        }
+        if (filters.tenant_name) {
+            filterConditions +=
+                ' AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = \'tenantName\' LIMIT 1) = ?';
+            filterParams.push(filters.tenant_name);
         }
         const needJoinSession = filters.country || filters.browser || filters.os || filters.device;
         const joinSessionClause = needJoinSession

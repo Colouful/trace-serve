@@ -390,6 +390,8 @@ export class WebsitesController {
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'pageSize', required: false, type: Number })
   @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'user_name', required: false, type: String })
+  @ApiQuery({ name: 'tenant_name', required: false, type: String })
   async getSessions(
     @Param('websiteId') websiteId: string,
     @Query('startAt') startAt?: number,
@@ -397,6 +399,8 @@ export class WebsitesController {
     @Query('page') page?: number,
     @Query('pageSize') pageSize?: number,
     @Query('search') search?: string,
+    @Query('user_name') userName?: string,
+    @Query('tenant_name') tenantName?: string,
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
@@ -418,6 +422,8 @@ export class WebsitesController {
       page ? Number(page) : 1,
       pageSize ? Number(pageSize) : 20,
       search,
+      userName,
+      tenantName,
     );
   }
 
@@ -709,7 +715,7 @@ export class WebsitesController {
       : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const endDate = endAt ? new Date(endAt) : new Date();
 
-    // Map type to column
+    // Map type to column（含会话业务字段 userName / tenantName，来自 session_data）
     const columnMap: Record<string, string> = {
       browser: 'browser',
       os: 'os',
@@ -727,6 +733,8 @@ export class WebsitesController {
       query: 'urlQuery',
       event: 'eventName',
       tag: 'tag',
+      userName: 'userName',
+      tenantName: 'tenantName',
     };
 
     const column = columnMap[type];

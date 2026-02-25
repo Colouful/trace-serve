@@ -81,7 +81,7 @@ export declare class WebsitesController {
     getSessionStats(websiteId: string, startAt: number, endAt: number, user?: any): Promise<Record<string, {
         value: number;
     }>>;
-    getSessions(websiteId: string, startAt?: number, endAt?: number, page?: number, pageSize?: number, search?: string, user?: any): Promise<{
+    getSessions(websiteId: string, startAt?: number, endAt?: number, page?: number, pageSize?: number, search?: string, userName?: string, tenantName?: string, user?: any): Promise<{
         data: any[];
         count: number;
         page: number;

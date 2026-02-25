@@ -125,6 +125,18 @@ export class WebsitesAnalyticsService {
     endDate: Date,
     search?: string,
   ) {
+    // 会话业务字段来自 session_data（userName / tenantName）
+    const SESSION_DATA_KEYS = ['userName', 'tenantName'];
+    if (SESSION_DATA_KEYS.includes(column)) {
+      return this.getSessionDataValueList(
+        websiteId,
+        column,
+        startDate,
+        endDate,
+        search,
+      );
+    }
+
     // SESSION_COLUMNS 是需要从 session 表获取的字段
     const SESSION_COLUMNS = [
       'browser',
@@ -207,6 +219,43 @@ export class WebsitesAnalyticsService {
     }));
   }
 
+  /**
+   * 从 session_data 获取业务字段（userName / tenantName）的去重值列表，用于筛选下拉
+   */
+  async getSessionDataValueList(
+    websiteId: string,
+    dataKey: string,
+    startDate: Date,
+    endDate: Date,
+    search?: string,
+  ) {
+    // dataKey 对应 session_data.data_key：'userName' | 'tenantName'
+    const keyInDb = dataKey === 'userName' ? 'userName' : 'tenantName';
+    let searchCondition = '';
+    const queryParams: any[] = [websiteId, keyInDb, startDate, endDate];
+    if (search) {
+      searchCondition = 'AND sd.string_value LIKE ?';
+      queryParams.push(`%${search}%`);
+    }
+    const query = `
+      SELECT sd.string_value as value, COUNT(DISTINCT sd.session_id) as count
+      FROM session_data sd
+      INNER JOIN session s ON s.session_id = sd.session_id AND s.website_id = sd.website_id
+      INNER JOIN website_event e ON e.session_id = s.session_id AND e.website_id = s.website_id
+      WHERE sd.website_id = ? AND sd.data_key = ?
+        AND e.created_at BETWEEN ? AND ?
+        ${searchCondition}
+      GROUP BY sd.string_value
+      ORDER BY count DESC
+      LIMIT 10
+    `;
+    const results = await this.dataSource.query(query, queryParams);
+    return results.map((r: any) => ({
+      value: r.value,
+      count: Number(r.count),
+    }));
+  }
+
   async getWebsiteSessions(
     websiteId: string,
     startDate: Date,
@@ -214,6 +263,8 @@ export class WebsitesAnalyticsService {
     page: number = 1,
     pageSize: number = 20,
     search?: string,
+    userName?: string,
+    tenantName?: string,
   ) {
     const queryBuilder = this.websiteEventRepository
       .createQueryBuilder('event')
@@ -253,16 +304,7 @@ export class WebsitesAnalyticsService {
       .andWhere('event.createdAt BETWEEN :startDate AND :endDate', {
         startDate,
         endDate,
-      });
-
-    if (search) {
-      queryBuilder.andWhere(
-        '(session.distinctId LIKE :search OR session.city LIKE :search OR session.browser LIKE :search OR session.os LIKE :search OR session.device LIKE :search)',
-        { search: `%${search}%` },
-      );
-    }
-
-    queryBuilder
+      })
       .groupBy('session.id')
       .addGroupBy('session.websiteId')
       .addGroupBy('event.hostname')
@@ -273,8 +315,33 @@ export class WebsitesAnalyticsService {
       .addGroupBy('session.language')
       .addGroupBy('session.country')
       .addGroupBy('session.region')
-      .addGroupBy('session.city')
-      .orderBy('MAX(event.createdAt)', 'DESC');
+      .addGroupBy('session.city');
+
+    // ✅ 使用 HAVING 子句处理包含聚合字段的筛选
+    if (search) {
+      queryBuilder.having(
+        '(session.distinctId LIKE :search OR session.city LIKE :search OR session.browser LIKE :search OR session.os LIKE :search OR session.device LIKE :search OR MAX(CASE WHEN sd.dataKey = "userName" THEN sd.stringValue END) LIKE :search OR MAX(CASE WHEN sd.dataKey = "tenantName" THEN sd.stringValue END) LIKE :search)',
+        { search: `%${search}%` },
+      );
+    }
+
+    // ✅ 精确筛选 userName
+    if (userName) {
+      queryBuilder.andHaving(
+        'MAX(CASE WHEN sd.dataKey = "userName" THEN sd.stringValue END) = :userName',
+        { userName },
+      );
+    }
+
+    // ✅ 精确筛选 tenantName
+    if (tenantName) {
+      queryBuilder.andHaving(
+        'MAX(CASE WHEN sd.dataKey = "tenantName" THEN sd.stringValue END) = :tenantName',
+        { tenantName },
+      );
+    }
+
+    queryBuilder.orderBy('MAX(event.createdAt)', 'DESC');
 
     const skip = (page - 1) * pageSize;
     queryBuilder.skip(skip).take(pageSize);
@@ -1274,8 +1341,18 @@ export class WebsitesAnalyticsService {
       filterConditions += ' AND session.device = ?';
       filterParams.push(filters.device);
     }
+    if (filters.user_name) {
+      filterConditions +=
+        ' AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = \'userName\' LIMIT 1) = ?';
+      filterParams.push(filters.user_name);
+    }
+    if (filters.tenant_name) {
+      filterConditions +=
+        ' AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = \'tenantName\' LIMIT 1) = ?';
+      filterParams.push(filters.tenant_name);
+    }
 
-    // 是否需要 join session
+    // 是否需要 join session（user_name/tenant_name 用子查询，不需 join）
     const needJoinSession =
       filters.country || filters.browser || filters.os || filters.device;
     const joinSessionClause = needJoinSession

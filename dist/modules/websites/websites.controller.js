@@ -167,7 +167,7 @@ let WebsitesController = class WebsitesController {
             return obj;
         }, {});
     }
-    async getSessions(websiteId, startAt, endAt, page, pageSize, search, user) {
+    async getSessions(websiteId, startAt, endAt, page, pageSize, search, userName, tenantName, user) {
         const shareToken = user?.shareToken;
         if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
             throw new common_1.ForbiddenException();
@@ -176,7 +176,7 @@ let WebsitesController = class WebsitesController {
             ? new Date(startAt)
             : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const endDate = endAt ? new Date(endAt) : new Date();
-        return this.websitesAnalyticsService.getWebsiteSessions(websiteId, startDate, endDate, page ? Number(page) : 1, pageSize ? Number(pageSize) : 20, search);
+        return this.websitesAnalyticsService.getWebsiteSessions(websiteId, startDate, endDate, page ? Number(page) : 1, pageSize ? Number(pageSize) : 20, search, userName, tenantName);
     }
     async getSession(websiteId, sessionId, user) {
         const shareToken = user?.shareToken;
@@ -306,6 +306,8 @@ let WebsitesController = class WebsitesController {
             query: 'urlQuery',
             event: 'eventName',
             tag: 'tag',
+            userName: 'userName',
+            tenantName: 'tenantName',
         };
         const column = columnMap[type];
         if (!column) {
@@ -589,15 +591,19 @@ __decorate([
     (0, swagger_1.ApiQuery)({ name: 'page', required: false, type: Number }),
     (0, swagger_1.ApiQuery)({ name: 'pageSize', required: false, type: Number }),
     (0, swagger_1.ApiQuery)({ name: 'search', required: false, type: String }),
+    (0, swagger_1.ApiQuery)({ name: 'user_name', required: false, type: String }),
+    (0, swagger_1.ApiQuery)({ name: 'tenant_name', required: false, type: String }),
     __param(0, (0, common_1.Param)('websiteId')),
     __param(1, (0, common_1.Query)('startAt')),
     __param(2, (0, common_1.Query)('endAt')),
     __param(3, (0, common_1.Query)('page')),
     __param(4, (0, common_1.Query)('pageSize')),
     __param(5, (0, common_1.Query)('search')),
-    __param(6, (0, current_user_decorator_1.CurrentUser)()),
+    __param(6, (0, common_1.Query)('user_name')),
+    __param(7, (0, common_1.Query)('tenant_name')),
+    __param(8, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Number, Number, Number, Number, String, Object]),
+    __metadata("design:paramtypes", [String, Number, Number, Number, Number, String, String, String, Object]),
     __metadata("design:returntype", Promise)
 ], WebsitesController.prototype, "getSessions", null);
 __decorate([

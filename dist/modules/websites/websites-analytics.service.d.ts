@@ -20,7 +20,8 @@ export declare class WebsitesAnalyticsService {
         y: number;
     }[]>;
     getValues(websiteId: string, column: string, startDate: Date, endDate: Date, search?: string): Promise<any>;
-    getWebsiteSessions(websiteId: string, startDate: Date, endDate: Date, page?: number, pageSize?: number, search?: string): Promise<{
+    getSessionDataValueList(websiteId: string, dataKey: string, startDate: Date, endDate: Date, search?: string): Promise<any>;
+    getWebsiteSessions(websiteId: string, startDate: Date, endDate: Date, page?: number, pageSize?: number, search?: string, userName?: string, tenantName?: string): Promise<{
         data: any[];
         count: number;
         page: number;
