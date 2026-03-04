@@ -14,6 +14,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.WebsitesController = void 0;
 const common_1 = require("@nestjs/common");
+const typeorm_1 = require("@nestjs/typeorm");
 const swagger_1 = require("@nestjs/swagger");
 const websites_service_1 = require("./websites.service");
 const websites_stats_service_1 = require("./websites-stats.service");
@@ -24,11 +25,62 @@ const transfer_website_dto_1 = require("./dto/transfer-website.dto");
 const jwt_guard_1 = require("../../core/guard/jwt.guard");
 const current_user_decorator_1 = require("../../common/decorators/current-user.decorator");
 const date_util_1 = require("../../common/utils/date.util");
+const segment_entity_1 = require("../../entities/segment.entity");
 let WebsitesController = class WebsitesController {
-    constructor(websitesService, websitesStatsService, websitesAnalyticsService) {
+    constructor(websitesService, websitesStatsService, websitesAnalyticsService, segmentRepository) {
         this.websitesService = websitesService;
         this.websitesStatsService = websitesStatsService;
         this.websitesAnalyticsService = websitesAnalyticsService;
+        this.segmentRepository = segmentRepository;
+    }
+    buildSegmentFilters(segment) {
+        if (!segment?.parameters) {
+            return {};
+        }
+        const filters = segment.parameters?.filters;
+        const filterObject = {};
+        if (Array.isArray(filters)) {
+            filters.forEach((filter) => {
+                if (!filter?.name)
+                    return;
+                const value = filter?.value;
+                if (value === undefined || value === null || value === '')
+                    return;
+                const operator = filter?.operator;
+                filterObject[filter.name] = operator ? `${operator}.${value}` : value;
+            });
+        }
+        else if (filters && typeof filters === 'object') {
+            Object.assign(filterObject, filters);
+        }
+        if (segment.type === 'cohort') {
+            const action = segment.parameters?.action;
+            if (action?.type && action?.value) {
+                if (action.type === 'path') {
+                    filterObject.path = `eq.${action.value}`;
+                }
+                else if (action.type === 'event') {
+                    filterObject.event = `eq.${action.value}`;
+                }
+            }
+        }
+        return filterObject;
+    }
+    async resolveFilters(websiteId, query = {}) {
+        const segmentIds = [query?.segment, query?.cohort].filter(Boolean);
+        if (!segmentIds.length) {
+            return query || {};
+        }
+        let mergedFilters = {};
+        for (const segmentId of segmentIds) {
+            const segment = await this.segmentRepository.findOne({
+                where: { id: segmentId, websiteId },
+            });
+            if (segment) {
+                mergedFilters = { ...mergedFilters, ...this.buildSegmentFilters(segment) };
+            }
+        }
+        return { ...mergedFilters, ...(query || {}) };
     }
     async findAll(page, pageSize, search, orderBy, includeTeams, user) {
         return this.websitesService.findAll(user.userId, page ? Number(page) : 1, pageSize ? Number(pageSize) : 20, search, orderBy || 'name', includeTeams === true);
@@ -83,7 +135,7 @@ let WebsitesController = class WebsitesController {
         }
         return this.websitesService.transfer(websiteId, transferDto);
     }
-    async getStats(websiteId, startAt, endAt, user) {
+    async getStats(websiteId, startAt, endAt, query, user) {
         const shareToken = user?.shareToken;
         if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
             throw new common_1.ForbiddenException();
@@ -92,9 +144,10 @@ let WebsitesController = class WebsitesController {
             ? new Date(startAt)
             : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const endDate = endAt ? new Date(endAt) : new Date();
-        const data = await this.websitesStatsService.getWebsiteStats(websiteId, startDate, endDate);
+        const filters = await this.resolveFilters(websiteId, query || {});
+        const data = await this.websitesStatsService.getWebsiteStats(websiteId, startDate, endDate, filters);
         const { startDate: compareStartDate, endDate: compareEndDate } = (0, date_util_1.getCompareDate)('prev', startDate, endDate);
-        const comparison = await this.websitesStatsService.getWebsiteStats(websiteId, compareStartDate, compareEndDate);
+        const comparison = await this.websitesStatsService.getWebsiteStats(websiteId, compareStartDate, compareEndDate, filters);
         return { ...data, comparison };
     }
     async getDateRange(websiteId, user) {
@@ -111,7 +164,7 @@ let WebsitesController = class WebsitesController {
         }
         return this.websitesAnalyticsService.getActiveVisitors(websiteId);
     }
-    async getPageviews(websiteId, startAt, endAt, unit, compare, user) {
+    async getPageviews(websiteId, startAt, endAt, unit, compare, query, user) {
         const shareToken = user?.shareToken;
         if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
             throw new common_1.ForbiddenException();
@@ -120,15 +173,16 @@ let WebsitesController = class WebsitesController {
             ? new Date(startAt)
             : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const endDate = endAt ? new Date(endAt) : new Date();
+        const filters = await this.resolveFilters(websiteId, query || {});
         const [pageviews, sessions] = await Promise.all([
-            this.websitesAnalyticsService.getPageviewStats(websiteId, startDate, endDate, unit || 'day'),
-            this.websitesAnalyticsService.getSessionStats(websiteId, startDate, endDate, unit || 'day'),
+            this.websitesAnalyticsService.getPageviewStats(websiteId, startDate, endDate, unit || 'day', filters),
+            this.websitesAnalyticsService.getSessionStats(websiteId, startDate, endDate, unit || 'day', filters),
         ]);
         if (compare) {
             const { startDate: compareStartDate, endDate: compareEndDate } = (0, date_util_1.getCompareDate)(compare, startDate, endDate);
             const [comparePageviews, compareSessions] = await Promise.all([
-                this.websitesAnalyticsService.getPageviewStats(websiteId, compareStartDate, compareEndDate, unit || 'day'),
-                this.websitesAnalyticsService.getSessionStats(websiteId, compareStartDate, compareEndDate, unit || 'day'),
+                this.websitesAnalyticsService.getPageviewStats(websiteId, compareStartDate, compareEndDate, unit || 'day', filters),
+                this.websitesAnalyticsService.getSessionStats(websiteId, compareStartDate, compareEndDate, unit || 'day', filters),
             ]);
             return {
                 pageviews,
@@ -145,29 +199,31 @@ let WebsitesController = class WebsitesController {
         }
         return { pageviews, sessions };
     }
-    async getWeeklyTraffic(websiteId, startAt, endAt, user) {
+    async getWeeklyTraffic(websiteId, startAt, endAt, query, user) {
         const shareToken = user?.shareToken;
         if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
             throw new common_1.ForbiddenException();
         }
         const startDate = new Date(startAt);
         const endDate = new Date(endAt);
-        return this.websitesAnalyticsService.getWeeklyTraffic(websiteId, startDate, endDate);
+        const filters = await this.resolveFilters(websiteId, query || {});
+        return this.websitesAnalyticsService.getWeeklyTraffic(websiteId, startDate, endDate, filters);
     }
-    async getSessionStats(websiteId, startAt, endAt, user) {
+    async getSessionStats(websiteId, startAt, endAt, query, user) {
         const shareToken = user?.shareToken;
         if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
             throw new common_1.ForbiddenException();
         }
         const startDate = new Date(startAt);
         const endDate = new Date(endAt);
-        const stats = await this.websitesAnalyticsService.getWebsiteSessionStats(websiteId, startDate, endDate);
+        const filters = await this.resolveFilters(websiteId, query || {});
+        const stats = await this.websitesAnalyticsService.getWebsiteSessionStats(websiteId, startDate, endDate, filters);
         return Object.keys(stats).reduce((obj, key) => {
             obj[key] = { value: stats[key] || 0 };
             return obj;
         }, {});
     }
-    async getSessions(websiteId, startAt, endAt, page, pageSize, search, userName, tenantName, user) {
+    async getSessions(websiteId, startAt, endAt, page, pageSize, search, userName, tenantName, userNameAlias, tenantNameAlias, query, user) {
         const shareToken = user?.shareToken;
         if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
             throw new common_1.ForbiddenException();
@@ -176,7 +232,10 @@ let WebsitesController = class WebsitesController {
             ? new Date(startAt)
             : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const endDate = endAt ? new Date(endAt) : new Date();
-        return this.websitesAnalyticsService.getWebsiteSessions(websiteId, startDate, endDate, page ? Number(page) : 1, pageSize ? Number(pageSize) : 20, search, userName, tenantName);
+        const filters = await this.resolveFilters(websiteId, query || {});
+        const resolvedUserName = userName ?? userNameAlias;
+        const resolvedTenantName = tenantName ?? tenantNameAlias;
+        return this.websitesAnalyticsService.getWebsiteSessions(websiteId, startDate, endDate, page ? Number(page) : 1, pageSize ? Number(pageSize) : 20, search, resolvedUserName, resolvedTenantName, filters);
     }
     async getSession(websiteId, sessionId, user) {
         const shareToken = user?.shareToken;
@@ -185,7 +244,7 @@ let WebsitesController = class WebsitesController {
         }
         return this.websitesAnalyticsService.getWebsiteSession(websiteId, sessionId);
     }
-    async getEvents(websiteId, startAt, endAt, page, pageSize, search, eventType, user) {
+    async getEvents(websiteId, startAt, endAt, page, pageSize, search, eventType, query, user) {
         const shareToken = user?.shareToken;
         if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
             throw new common_1.ForbiddenException();
@@ -194,9 +253,10 @@ let WebsitesController = class WebsitesController {
             ? new Date(startAt)
             : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const endDate = endAt ? new Date(endAt) : new Date();
-        return this.websitesAnalyticsService.getWebsiteEvents(websiteId, startDate, endDate, page ? Number(page) : 1, pageSize ? Number(pageSize) : 20, search, eventType ? Number(eventType) : undefined);
+        const filters = await this.resolveFilters(websiteId, query || {});
+        return this.websitesAnalyticsService.getWebsiteEvents(websiteId, startDate, endDate, page ? Number(page) : 1, pageSize ? Number(pageSize) : 20, search, eventType ? Number(eventType) : undefined, filters);
     }
-    async getEventsSeries(websiteId, startAt, endAt, unit, timezone, user) {
+    async getEventsSeries(websiteId, startAt, endAt, unit, timezone, query, user) {
         const shareToken = user?.shareToken;
         if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
             throw new common_1.ForbiddenException();
@@ -205,9 +265,10 @@ let WebsitesController = class WebsitesController {
             ? new Date(startAt)
             : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const endDate = endAt ? new Date(endAt) : new Date();
-        return this.websitesAnalyticsService.getEventStats(websiteId, startDate, endDate, unit || 'day');
+        const filters = await this.resolveFilters(websiteId, query || {});
+        return this.websitesAnalyticsService.getEventStats(websiteId, startDate, endDate, unit || 'day', filters);
     }
-    async getMetrics(websiteId, type, startAt, endAt, limit, offset, search, path, referrer, title, country, browser, os, device, user) {
+    async getMetrics(websiteId, type, startAt, endAt, limit, offset, search, path, referrer, title, country, browser, os, device, query, user) {
         const shareToken = user?.shareToken;
         if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
             throw new common_1.ForbiddenException();
@@ -238,38 +299,34 @@ let WebsitesController = class WebsitesController {
             'tag',
             'hostname',
         ];
+        const baseFilters = {
+            ...(query || {}),
+            path,
+            referrer,
+            title,
+            country,
+            browser,
+            os,
+            device,
+        };
+        const filters = await this.resolveFilters(websiteId, baseFilters);
         if (SESSION_COLUMNS.includes(type)) {
-            return this.websitesAnalyticsService.getSessionMetrics(websiteId, type, startDate, endDate, limit ? Number(limit) : 500, offset ? Number(offset) : 0);
+            return this.websitesAnalyticsService.getSessionMetrics(websiteId, type, startDate, endDate, limit ? Number(limit) : 500, offset ? Number(offset) : 0, filters);
         }
         if (EVENT_COLUMNS.includes(type)) {
             if (type === 'event') {
-                return this.websitesAnalyticsService.getEventMetrics(websiteId, type, startDate, endDate, limit ? Number(limit) : 500, offset ? Number(offset) : 0);
+                return this.websitesAnalyticsService.getEventMetrics(websiteId, type, startDate, endDate, limit ? Number(limit) : 500, offset ? Number(offset) : 0, filters);
             }
             else {
-                return this.websitesAnalyticsService.getPageviewMetrics(websiteId, type, startDate, endDate, limit ? Number(limit) : 500, offset ? Number(offset) : 0);
+                return this.websitesAnalyticsService.getPageviewMetrics(websiteId, type, startDate, endDate, limit ? Number(limit) : 500, offset ? Number(offset) : 0, filters);
             }
         }
         if (type === 'channel') {
-            const filters = {};
-            if (path)
-                filters.path = path;
-            if (referrer)
-                filters.referrer = referrer;
-            if (title)
-                filters.title = title;
-            if (country)
-                filters.country = country;
-            if (browser)
-                filters.browser = browser;
-            if (os)
-                filters.os = os;
-            if (device)
-                filters.device = device;
             return this.websitesAnalyticsService.getChannelMetrics(websiteId, startDate, endDate, filters);
         }
         throw new common_1.ForbiddenException('Invalid metric type');
     }
-    async getExpandedMetrics(websiteId, type, startAt, endAt, unit, timezone, limit, offset, user) {
+    async getExpandedMetrics(websiteId, type, startAt, endAt, unit, timezone, limit, offset, query, user) {
         const shareToken = user?.shareToken;
         if (!(await this.websitesService.canViewWebsite(user, websiteId, shareToken))) {
             throw new common_1.ForbiddenException();
@@ -278,7 +335,8 @@ let WebsitesController = class WebsitesController {
             ? new Date(startAt)
             : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const endDate = endAt ? new Date(endAt) : new Date();
-        return this.websitesAnalyticsService.getExpandedMetrics(websiteId, type, startDate, endDate, unit || 'day', limit ? Number(limit) : 500, offset ? Number(offset) : 0);
+        const filters = await this.resolveFilters(websiteId, query || {});
+        return this.websitesAnalyticsService.getExpandedMetrics(websiteId, type, startDate, endDate, unit || 'day', limit ? Number(limit) : 500, offset ? Number(offset) : 0, filters);
     }
     async getValues(websiteId, type, startAt, endAt, search, user) {
         const shareToken = user?.shareToken;
@@ -517,9 +575,10 @@ __decorate([
     __param(0, (0, common_1.Param)('websiteId')),
     __param(1, (0, common_1.Query)('startAt')),
     __param(2, (0, common_1.Query)('endAt')),
-    __param(3, (0, current_user_decorator_1.CurrentUser)()),
+    __param(3, (0, common_1.Query)()),
+    __param(4, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Number, Number, Object]),
+    __metadata("design:paramtypes", [String, Number, Number, Object, Object]),
     __metadata("design:returntype", Promise)
 ], WebsitesController.prototype, "getStats", null);
 __decorate([
@@ -552,9 +611,10 @@ __decorate([
     __param(2, (0, common_1.Query)('endAt')),
     __param(3, (0, common_1.Query)('unit')),
     __param(4, (0, common_1.Query)('compare')),
-    __param(5, (0, current_user_decorator_1.CurrentUser)()),
+    __param(5, (0, common_1.Query)()),
+    __param(6, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Number, Number, String, String, Object]),
+    __metadata("design:paramtypes", [String, Number, Number, String, String, Object, Object]),
     __metadata("design:returntype", Promise)
 ], WebsitesController.prototype, "getPageviews", null);
 __decorate([
@@ -565,9 +625,10 @@ __decorate([
     __param(0, (0, common_1.Param)('websiteId')),
     __param(1, (0, common_1.Query)('startAt')),
     __param(2, (0, common_1.Query)('endAt')),
-    __param(3, (0, current_user_decorator_1.CurrentUser)()),
+    __param(3, (0, common_1.Query)()),
+    __param(4, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Number, Number, Object]),
+    __metadata("design:paramtypes", [String, Number, Number, Object, Object]),
     __metadata("design:returntype", Promise)
 ], WebsitesController.prototype, "getWeeklyTraffic", null);
 __decorate([
@@ -578,9 +639,10 @@ __decorate([
     __param(0, (0, common_1.Param)('websiteId')),
     __param(1, (0, common_1.Query)('startAt')),
     __param(2, (0, common_1.Query)('endAt')),
-    __param(3, (0, current_user_decorator_1.CurrentUser)()),
+    __param(3, (0, common_1.Query)()),
+    __param(4, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Number, Number, Object]),
+    __metadata("design:paramtypes", [String, Number, Number, Object, Object]),
     __metadata("design:returntype", Promise)
 ], WebsitesController.prototype, "getSessionStats", null);
 __decorate([
@@ -601,9 +663,12 @@ __decorate([
     __param(5, (0, common_1.Query)('search')),
     __param(6, (0, common_1.Query)('user_name')),
     __param(7, (0, common_1.Query)('tenant_name')),
-    __param(8, (0, current_user_decorator_1.CurrentUser)()),
+    __param(8, (0, common_1.Query)('userName')),
+    __param(9, (0, common_1.Query)('tenantName')),
+    __param(10, (0, common_1.Query)()),
+    __param(11, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Number, Number, Number, Number, String, String, String, Object]),
+    __metadata("design:paramtypes", [String, Number, Number, Number, Number, String, String, String, String, String, Object, Object]),
     __metadata("design:returntype", Promise)
 ], WebsitesController.prototype, "getSessions", null);
 __decorate([
@@ -632,9 +697,10 @@ __decorate([
     __param(4, (0, common_1.Query)('pageSize')),
     __param(5, (0, common_1.Query)('search')),
     __param(6, (0, common_1.Query)('eventType')),
-    __param(7, (0, current_user_decorator_1.CurrentUser)()),
+    __param(7, (0, common_1.Query)()),
+    __param(8, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Number, Number, Number, Number, String, Number, Object]),
+    __metadata("design:paramtypes", [String, Number, Number, Number, Number, String, Number, Object, Object]),
     __metadata("design:returntype", Promise)
 ], WebsitesController.prototype, "getEvents", null);
 __decorate([
@@ -649,9 +715,10 @@ __decorate([
     __param(2, (0, common_1.Query)('endAt')),
     __param(3, (0, common_1.Query)('unit')),
     __param(4, (0, common_1.Query)('timezone')),
-    __param(5, (0, current_user_decorator_1.CurrentUser)()),
+    __param(5, (0, common_1.Query)()),
+    __param(6, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Number, Number, String, String, Object]),
+    __metadata("design:paramtypes", [String, Number, Number, String, String, Object, Object]),
     __metadata("design:returntype", Promise)
 ], WebsitesController.prototype, "getEventsSeries", null);
 __decorate([
@@ -684,9 +751,10 @@ __decorate([
     __param(11, (0, common_1.Query)('browser')),
     __param(12, (0, common_1.Query)('os')),
     __param(13, (0, common_1.Query)('device')),
-    __param(14, (0, current_user_decorator_1.CurrentUser)()),
+    __param(14, (0, common_1.Query)()),
+    __param(15, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, String, Number, Number, Number, Number, String, String, String, String, String, String, String, String, Object]),
+    __metadata("design:paramtypes", [String, String, Number, Number, Number, Number, String, String, String, String, String, String, String, String, Object, Object]),
     __metadata("design:returntype", Promise)
 ], WebsitesController.prototype, "getMetrics", null);
 __decorate([
@@ -707,9 +775,10 @@ __decorate([
     __param(5, (0, common_1.Query)('timezone')),
     __param(6, (0, common_1.Query)('limit')),
     __param(7, (0, common_1.Query)('offset')),
-    __param(8, (0, current_user_decorator_1.CurrentUser)()),
+    __param(8, (0, common_1.Query)()),
+    __param(9, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, String, Number, Number, String, String, Number, Number, Object]),
+    __metadata("design:paramtypes", [String, String, Number, Number, String, String, Number, Number, Object, Object]),
     __metadata("design:returntype", Promise)
 ], WebsitesController.prototype, "getExpandedMetrics", null);
 __decorate([
@@ -872,8 +941,9 @@ exports.WebsitesController = WebsitesController = __decorate([
     (0, common_1.Controller)('websites'),
     (0, common_1.UseGuards)(jwt_guard_1.JwtAuthGuard),
     (0, swagger_1.ApiBearerAuth)(),
+    __param(3, (0, typeorm_1.InjectRepository)(segment_entity_1.Segment)),
     __metadata("design:paramtypes", [websites_service_1.WebsitesService,
         websites_stats_service_1.WebsitesStatsService,
-        websites_analytics_service_1.WebsitesAnalyticsService])
+        websites_analytics_service_1.WebsitesAnalyticsService, Function])
 ], WebsitesController);
 //# sourceMappingURL=websites.controller.js.map

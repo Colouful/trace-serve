@@ -1,14 +1,19 @@
+import type { Repository } from 'typeorm';
 import { WebsitesService } from './websites.service';
 import { WebsitesStatsService } from './websites-stats.service';
 import { WebsitesAnalyticsService } from './websites-analytics.service';
 import { CreateWebsiteDto } from './dto/create-website.dto';
 import { UpdateWebsiteDto } from './dto/update-website.dto';
 import { TransferWebsiteDto } from './dto/transfer-website.dto';
+import { Segment } from '../../entities/segment.entity';
 export declare class WebsitesController {
     private readonly websitesService;
     private readonly websitesStatsService;
     private readonly websitesAnalyticsService;
-    constructor(websitesService: WebsitesService, websitesStatsService: WebsitesStatsService, websitesAnalyticsService: WebsitesAnalyticsService);
+    private readonly segmentRepository;
+    constructor(websitesService: WebsitesService, websitesStatsService: WebsitesStatsService, websitesAnalyticsService: WebsitesAnalyticsService, segmentRepository: Repository<Segment>);
+    private buildSegmentFilters;
+    private resolveFilters;
     findAll(page?: number, pageSize?: number, search?: string, orderBy?: string, includeTeams?: boolean, user?: any): Promise<{
         data: import("../../entities").Website[];
         count: number;
@@ -25,7 +30,7 @@ export declare class WebsitesController {
     }>;
     reset(websiteId: string, user?: any): Promise<import("../../entities").Website>;
     transfer(websiteId: string, transferDto: TransferWebsiteDto, user?: any): Promise<import("../../entities").Website>;
-    getStats(websiteId: string, startAt?: number, endAt?: number, user?: any): Promise<{
+    getStats(websiteId: string, startAt?: number, endAt?: number, query?: Record<string, any>, user?: any): Promise<{
         comparison: {
             pageviews: any;
             visitors: number;
@@ -41,7 +46,7 @@ export declare class WebsitesController {
     }>;
     getDateRange(websiteId: string, user?: any): Promise<any>;
     getActiveVisitors(websiteId: string, user?: any): Promise<any>;
-    getPageviews(websiteId: string, startAt?: number, endAt?: number, unit?: string, compare?: string, user?: any): Promise<{
+    getPageviews(websiteId: string, startAt?: number, endAt?: number, unit?: string, compare?: string, query?: Record<string, any>, user?: any): Promise<{
         pageviews: {
             x: any;
             y: number;
@@ -77,30 +82,30 @@ export declare class WebsitesController {
         endDate?: undefined;
         compare?: undefined;
     }>;
-    getWeeklyTraffic(websiteId: string, startAt: number, endAt: number, user?: any): Promise<any[]>;
-    getSessionStats(websiteId: string, startAt: number, endAt: number, user?: any): Promise<Record<string, {
+    getWeeklyTraffic(websiteId: string, startAt: number, endAt: number, query?: Record<string, any>, user?: any): Promise<any[]>;
+    getSessionStats(websiteId: string, startAt: number, endAt: number, query?: Record<string, any>, user?: any): Promise<Record<string, {
         value: number;
     }>>;
-    getSessions(websiteId: string, startAt?: number, endAt?: number, page?: number, pageSize?: number, search?: string, userName?: string, tenantName?: string, user?: any): Promise<{
+    getSessions(websiteId: string, startAt?: number, endAt?: number, page?: number, pageSize?: number, search?: string, userName?: string, tenantName?: string, userNameAlias?: string, tenantNameAlias?: string, query?: Record<string, any>, user?: any): Promise<{
         data: any[];
         count: number;
         page: number;
         pageSize: number;
     }>;
     getSession(websiteId: string, sessionId: string, user?: any): Promise<any>;
-    getEvents(websiteId: string, startAt?: number, endAt?: number, page?: number, pageSize?: number, search?: string, eventType?: number, user?: any): Promise<{
+    getEvents(websiteId: string, startAt?: number, endAt?: number, page?: number, pageSize?: number, search?: string, eventType?: number, query?: Record<string, any>, user?: any): Promise<{
         data: any[];
         count: number;
         page: number;
         pageSize: number;
     }>;
-    getEventsSeries(websiteId: string, startAt?: number, endAt?: number, unit?: string, timezone?: string, user?: any): Promise<{
+    getEventsSeries(websiteId: string, startAt?: number, endAt?: number, unit?: string, timezone?: string, query?: Record<string, any>, user?: any): Promise<{
         x: any;
         t: any;
         y: number;
     }[]>;
-    getMetrics(websiteId: string, type: string, startAt?: number, endAt?: number, limit?: number, offset?: number, search?: string, path?: string, referrer?: string, title?: string, country?: string, browser?: string, os?: string, device?: string, user?: any): Promise<any>;
-    getExpandedMetrics(websiteId: string, type: string, startAt?: number, endAt?: number, unit?: string, timezone?: string, limit?: number, offset?: number, user?: any): Promise<any>;
+    getMetrics(websiteId: string, type: string, startAt?: number, endAt?: number, limit?: number, offset?: number, search?: string, path?: string, referrer?: string, title?: string, country?: string, browser?: string, os?: string, device?: string, query?: Record<string, any>, user?: any): Promise<any>;
+    getExpandedMetrics(websiteId: string, type: string, startAt?: number, endAt?: number, unit?: string, timezone?: string, limit?: number, offset?: number, query?: Record<string, any>, user?: any): Promise<any>;
     getValues(websiteId: string, type: string, startAt?: number, endAt?: number, search?: string, user?: any): Promise<any>;
     getSessionActivity(websiteId: string, sessionId: string, startAt: number, endAt: number, user?: any): Promise<any[]>;
     getSessionProperties(websiteId: string, sessionId: string, user?: any): Promise<any[]>;

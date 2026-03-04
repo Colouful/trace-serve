@@ -5,7 +5,11 @@ export declare class WebsitesStatsService {
     private websiteEventRepository;
     private sessionRepository;
     constructor(websiteEventRepository: Repository<WebsiteEvent>, sessionRepository: Repository<Session>);
-    getWebsiteStats(websiteId: string, startDate: Date, endDate: Date): Promise<{
+    private normalizeFilters;
+    private parseFilterValue;
+    private hasSessionFilters;
+    private applyFiltersToQueryBuilder;
+    getWebsiteStats(websiteId: string, startDate: Date, endDate: Date, filters?: Record<string, any>): Promise<{
         pageviews: any;
         visitors: number;
         visits: number;

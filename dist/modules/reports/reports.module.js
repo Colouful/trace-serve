@@ -14,6 +14,7 @@ const reports_service_1 = require("./reports.service");
 const report_entity_1 = require("../../entities/report.entity");
 const website_event_entity_1 = require("../../entities/website-event.entity");
 const session_entity_1 = require("../../entities/session.entity");
+const segment_entity_1 = require("../../entities/segment.entity");
 const websites_module_1 = require("../websites/websites.module");
 let ReportsModule = class ReportsModule {
 };
@@ -21,7 +22,7 @@ exports.ReportsModule = ReportsModule;
 exports.ReportsModule = ReportsModule = __decorate([
     (0, common_1.Module)({
         imports: [
-            typeorm_1.TypeOrmModule.forFeature([report_entity_1.Report, website_event_entity_1.WebsiteEvent, session_entity_1.Session]),
+            typeorm_1.TypeOrmModule.forFeature([report_entity_1.Report, website_event_entity_1.WebsiteEvent, session_entity_1.Session, segment_entity_1.Segment]),
             (0, common_1.forwardRef)(() => websites_module_1.WebsitesModule),
         ],
         controllers: [reports_controller_1.ReportsController],

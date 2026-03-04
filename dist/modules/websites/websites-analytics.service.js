@@ -30,6 +30,195 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
         this.sessionDataRepository = sessionDataRepository;
         this.dataSource = dataSource;
     }
+    normalizeFilters(raw = {}) {
+        const filters = {};
+        const keys = [
+            'path',
+            'referrer',
+            'title',
+            'query',
+            'hostname',
+            'tag',
+            'event',
+            'browser',
+            'os',
+            'device',
+            'country',
+            'region',
+            'city',
+        ];
+        keys.forEach((key) => {
+            const value = raw?.[key];
+            if (value !== undefined && value !== null && value !== '') {
+                filters[key] = value;
+            }
+        });
+        return filters;
+    }
+    parseFilterValue(value) {
+        if (typeof value !== 'string') {
+            return { operator: 'eq', value };
+        }
+        const operatorValues = ['eq', 'neq', 'c', 'dnc', 'gt', 'lt', 'gte', 'lte'];
+        const regex = new RegExp(`^(${operatorValues.join('|')})\\.(.*)$`);
+        const match = value.match(regex);
+        if (!match) {
+            return { operator: 'eq', value };
+        }
+        return { operator: match[1], value: match[2] };
+    }
+    hasSessionFilters(filters) {
+        return ['browser', 'os', 'device', 'country', 'region', 'city'].some((key) => filters[key] !== undefined && filters[key] !== null && filters[key] !== '');
+    }
+    applyFiltersToQueryBuilder(queryBuilder, filters, options = {}) {
+        const eventAlias = options.eventAlias || 'event';
+        const sessionAlias = options.sessionAlias || 'session';
+        const eventColumns = {
+            path: `${eventAlias}.urlPath`,
+            referrer: `${eventAlias}.referrerDomain`,
+            title: `${eventAlias}.pageTitle`,
+            query: `${eventAlias}.urlQuery`,
+            hostname: `${eventAlias}.hostname`,
+            tag: `${eventAlias}.tag`,
+            event: `${eventAlias}.eventName`,
+        };
+        const sessionColumns = {
+            browser: `${sessionAlias}.browser`,
+            os: `${sessionAlias}.os`,
+            device: `${sessionAlias}.device`,
+            country: `${sessionAlias}.country`,
+            region: `${sessionAlias}.region`,
+            city: `${sessionAlias}.city`,
+        };
+        let index = 0;
+        const addCondition = (column, operator, rawValue) => {
+            if (rawValue === undefined || rawValue === null || rawValue === '') {
+                return;
+            }
+            const paramKey = `filter_${index++}`;
+            let condition = '';
+            let value = rawValue;
+            switch (operator) {
+                case 'c':
+                    condition = `${column} LIKE :${paramKey}`;
+                    value = `%${rawValue}%`;
+                    break;
+                case 'dnc':
+                    condition = `${column} NOT LIKE :${paramKey}`;
+                    value = `%${rawValue}%`;
+                    break;
+                case 'neq':
+                    condition = `${column} != :${paramKey}`;
+                    value = rawValue;
+                    break;
+                case 'gt':
+                    condition = `${column} > :${paramKey}`;
+                    value = rawValue;
+                    break;
+                case 'lt':
+                    condition = `${column} < :${paramKey}`;
+                    value = rawValue;
+                    break;
+                case 'gte':
+                    condition = `${column} >= :${paramKey}`;
+                    value = rawValue;
+                    break;
+                case 'lte':
+                    condition = `${column} <= :${paramKey}`;
+                    value = rawValue;
+                    break;
+                default:
+                    condition = `${column} = :${paramKey}`;
+                    value = rawValue;
+            }
+            queryBuilder.andWhere(condition, { [paramKey]: value });
+        };
+        Object.entries(filters).forEach(([key, rawValue]) => {
+            const column = eventColumns[key] || sessionColumns[key];
+            if (!column) {
+                return;
+            }
+            const { operator, value } = this.parseFilterValue(rawValue);
+            addCondition(column, operator, value);
+        });
+    }
+    buildSqlFilterConditions(filters, options = {}) {
+        const eventAlias = options.eventAlias || 'website_event';
+        const sessionAlias = options.sessionAlias || 'session';
+        const eventColumns = {
+            path: `${eventAlias}.url_path`,
+            referrer: `${eventAlias}.referrer_domain`,
+            title: `${eventAlias}.page_title`,
+            query: `${eventAlias}.url_query`,
+            hostname: `${eventAlias}.hostname`,
+            tag: `${eventAlias}.tag`,
+            event: `${eventAlias}.event_name`,
+        };
+        const sessionColumns = {
+            browser: `${sessionAlias}.browser`,
+            os: `${sessionAlias}.os`,
+            device: `${sessionAlias}.device`,
+            country: `${sessionAlias}.country`,
+            region: `${sessionAlias}.region`,
+            city: `${sessionAlias}.city`,
+        };
+        const conditions = [];
+        const params = [];
+        const addCondition = (column, operator, rawValue) => {
+            if (rawValue === undefined || rawValue === null || rawValue === '') {
+                return;
+            }
+            let condition = '';
+            let value = rawValue;
+            switch (operator) {
+                case 'c':
+                    condition = `${column} LIKE ?`;
+                    value = `%${rawValue}%`;
+                    break;
+                case 'dnc':
+                    condition = `${column} NOT LIKE ?`;
+                    value = `%${rawValue}%`;
+                    break;
+                case 'neq':
+                    condition = `${column} != ?`;
+                    value = rawValue;
+                    break;
+                case 'gt':
+                    condition = `${column} > ?`;
+                    value = rawValue;
+                    break;
+                case 'lt':
+                    condition = `${column} < ?`;
+                    value = rawValue;
+                    break;
+                case 'gte':
+                    condition = `${column} >= ?`;
+                    value = rawValue;
+                    break;
+                case 'lte':
+                    condition = `${column} <= ?`;
+                    value = rawValue;
+                    break;
+                default:
+                    condition = `${column} = ?`;
+                    value = rawValue;
+            }
+            conditions.push(condition);
+            params.push(value);
+        };
+        Object.entries(filters).forEach(([key, rawValue]) => {
+            const column = eventColumns[key] || sessionColumns[key];
+            if (!column) {
+                return;
+            }
+            const { operator, value } = this.parseFilterValue(rawValue);
+            addCondition(column, operator, value);
+        });
+        return {
+            conditionSql: conditions.length ? ` AND ${conditions.join(' AND ')}` : '',
+            params,
+        };
+    }
     async getActiveVisitors(websiteId) {
         const startDate = (0, date_fns_util_1.subMinutes)(new Date(), 5);
         const result = await this.websiteEventRepository
@@ -40,7 +229,7 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             .getRawOne();
         return result || { visitors: 0 };
     }
-    async getPageviewStats(websiteId, startDate, endDate, unit = 'day') {
+    async getPageviewStats(websiteId, startDate, endDate, unit = 'day', filters = {}) {
         let dateFormat = '';
         switch (unit) {
             case 'minute':
@@ -58,7 +247,9 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             default:
                 dateFormat = "DATE_FORMAT(event.created_at, '%Y-%m-%d')";
         }
-        const results = await this.websiteEventRepository
+        const normalizedFilters = this.normalizeFilters(filters);
+        const needJoinSession = this.hasSessionFilters(normalizedFilters);
+        const queryBuilder = this.websiteEventRepository
             .createQueryBuilder('event')
             .select(dateFormat, 'x')
             .addSelect('COUNT(*)', 'y')
@@ -69,11 +260,18 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
         })
             .andWhere('event.event_type != :eventType', { eventType: 2 })
             .groupBy('x')
-            .orderBy('x', 'ASC')
-            .getRawMany();
+            .orderBy('x', 'ASC');
+        if (needJoinSession) {
+            queryBuilder.innerJoin('session', 'session', 'session.session_id = event.session_id AND session.website_id = event.website_id');
+        }
+        this.applyFiltersToQueryBuilder(queryBuilder, normalizedFilters, {
+            eventAlias: 'event',
+            sessionAlias: 'session',
+        });
+        const results = await queryBuilder.getRawMany();
         return results.map((r) => ({ x: r.x, y: Number(r.y) }));
     }
-    async getSessionStats(websiteId, startDate, endDate, unit = 'day') {
+    async getSessionStats(websiteId, startDate, endDate, unit = 'day', filters = {}) {
         let dateFormat = '';
         switch (unit) {
             case 'minute':
@@ -91,7 +289,9 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             default:
                 dateFormat = "DATE_FORMAT(event.created_at, '%Y-%m-%d')";
         }
-        const results = await this.websiteEventRepository
+        const normalizedFilters = this.normalizeFilters(filters);
+        const needJoinSession = this.hasSessionFilters(normalizedFilters);
+        const queryBuilder = this.websiteEventRepository
             .createQueryBuilder('event')
             .select(dateFormat, 'x')
             .addSelect('COUNT(DISTINCT event.session_id)', 'y')
@@ -102,8 +302,15 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
         })
             .andWhere('event.event_type != :eventType', { eventType: 2 })
             .groupBy('x')
-            .orderBy('x', 'ASC')
-            .getRawMany();
+            .orderBy('x', 'ASC');
+        if (needJoinSession) {
+            queryBuilder.innerJoin('session', 'session', 'session.session_id = event.session_id AND session.website_id = event.website_id');
+        }
+        this.applyFiltersToQueryBuilder(queryBuilder, normalizedFilters, {
+            eventAlias: 'event',
+            sessionAlias: 'session',
+        });
+        const results = await queryBuilder.getRawMany();
         return results.map((r) => ({ x: r.x, y: Number(r.y) }));
     }
     async getValues(websiteId, column, startDate, endDate, search) {
@@ -200,7 +407,7 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             count: Number(r.count),
         }));
     }
-    async getWebsiteSessions(websiteId, startDate, endDate, page = 1, pageSize = 20, search, userName, tenantName) {
+    async getWebsiteSessions(websiteId, startDate, endDate, page = 1, pageSize = 20, search, userName, tenantName, filters = {}) {
         const queryBuilder = this.websiteEventRepository
             .createQueryBuilder('event')
             .select([
@@ -241,6 +448,11 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             .addGroupBy('session.country')
             .addGroupBy('session.region')
             .addGroupBy('session.city');
+        const normalizedFilters = this.normalizeFilters(filters);
+        this.applyFiltersToQueryBuilder(queryBuilder, normalizedFilters, {
+            eventAlias: 'event',
+            sessionAlias: 'session',
+        });
         if (search) {
             queryBuilder.having('(session.distinctId LIKE :search OR session.city LIKE :search OR session.browser LIKE :search OR session.os LIKE :search OR session.device LIKE :search OR MAX(CASE WHEN sd.dataKey = "userName" THEN sd.stringValue END) LIKE :search OR MAX(CASE WHEN sd.dataKey = "tenantName" THEN sd.stringValue END) LIKE :search)', { search: `%${search}%` });
         }
@@ -316,7 +528,7 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             .getRawOne();
         return result || null;
     }
-    async getWebsiteEvents(websiteId, startDate, endDate, page = 1, pageSize = 20, search, eventType) {
+    async getWebsiteEvents(websiteId, startDate, endDate, page = 1, pageSize = 20, search, eventType, filters = {}) {
         const queryBuilder = this.websiteEventRepository
             .createQueryBuilder('event')
             .select([
@@ -371,6 +583,11 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
                 });
             }
         }
+        const normalizedFilters = this.normalizeFilters(filters);
+        this.applyFiltersToQueryBuilder(queryBuilder, normalizedFilters, {
+            eventAlias: 'event',
+            sessionAlias: 'session',
+        });
         queryBuilder.orderBy('event.created_at', 'DESC');
         const skip = (page - 1) * pageSize;
         queryBuilder.skip(skip).take(pageSize);
@@ -398,7 +615,16 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             pageSize,
         };
     }
-    async getPageviewMetrics(websiteId, type, startDate, endDate, limit = 500, offset = 0) {
+    async getPageviewMetrics(websiteId, type, startDate, endDate, limit = 500, offset = 0, filters = {}) {
+        const normalizedFilters = this.normalizeFilters(filters);
+        const needJoinSession = this.hasSessionFilters(normalizedFilters);
+        const { conditionSql: filterConditions, params: filterParams } = this.buildSqlFilterConditions(normalizedFilters, {
+            eventAlias: 'website_event',
+            sessionAlias: 'session',
+        });
+        const joinSessionClause = needJoinSession
+            ? ' LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
+            : '';
         const columnMap = {
             path: 'urlPath',
             entry: 'urlPath',
@@ -429,7 +655,7 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             const query = `
         SELECT x.url_path as x,
           COUNT(DISTINCT website_event.session_id) as y
-        FROM website_event
+        FROM website_event${joinSessionClause}
         JOIN (
           SELECT e1.visit_id, e1.url_path
           FROM website_event e1
@@ -449,6 +675,7 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
         WHERE website_event.website_id = ?
           AND website_event.created_at BETWEEN ? AND ?
           AND website_event.event_type != ?
+          ${filterConditions}
           ${excludeDomain}
         GROUP BY x.url_path
         ORDER BY y DESC
@@ -467,6 +694,7 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
                 startDate,
                 endDate,
                 EventTypes_1.EVENT_TYPE.CUSTOM_EVENT,
+                ...filterParams,
             ];
             const results = await this.dataSource.query(query, [
                 ...queryParams,
@@ -492,6 +720,13 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
                 .andWhere('event.referrer_domain != event.hostname')
                 .andWhere("event.referrer_domain != ''");
         }
+        if (needJoinSession) {
+            queryBuilder.innerJoin('session', 'session', 'session.session_id = event.session_id AND session.website_id = event.website_id');
+        }
+        this.applyFiltersToQueryBuilder(queryBuilder, normalizedFilters, {
+            eventAlias: 'event',
+            sessionAlias: 'session',
+        });
         const results = await queryBuilder
             .groupBy('x')
             .orderBy('y', 'DESC')
@@ -500,7 +735,8 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             .getRawMany();
         return results.map((r) => ({ x: r.x, y: Number(r.y) }));
     }
-    async getSessionMetrics(websiteId, type, startDate, endDate, limit = 500, offset = 0) {
+    async getSessionMetrics(websiteId, type, startDate, endDate, limit = 500, offset = 0, filters = {}) {
+        const normalizedFilters = this.normalizeFilters(filters);
         const columnMap = {
             browser: 'browser',
             os: 'os',
@@ -531,6 +767,10 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             .andWhere('event.event_type != :eventType', {
             eventType: EventTypes_1.EVENT_TYPE.CUSTOM_EVENT,
         });
+        this.applyFiltersToQueryBuilder(queryBuilder, normalizedFilters, {
+            eventAlias: 'event',
+            sessionAlias: 'session',
+        });
         if (type === 'city' || type === 'region') {
             queryBuilder
                 .addSelect('session.country', 'country')
@@ -548,13 +788,15 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             ...(r.country && { country: r.country }),
         }));
     }
-    async getEventMetrics(websiteId, type, startDate, endDate, limit = 500, offset = 0) {
+    async getEventMetrics(websiteId, type, startDate, endDate, limit = 500, offset = 0, filters = {}) {
+        const normalizedFilters = this.normalizeFilters(filters);
+        const needJoinSession = this.hasSessionFilters(normalizedFilters);
         const columnMap = {
             event: 'event_name',
             tag: 'tag',
         };
         const column = columnMap[type] || type;
-        const results = await this.websiteEventRepository
+        const queryBuilder = this.websiteEventRepository
             .createQueryBuilder('event')
             .select(`event.${column}`, 'x')
             .addSelect('COUNT(*)', 'y')
@@ -565,7 +807,15 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
         })
             .andWhere('event.event_type = :eventType', {
             eventType: EventTypes_1.EVENT_TYPE.CUSTOM_EVENT,
-        })
+        });
+        if (needJoinSession) {
+            queryBuilder.innerJoin('session', 'session', 'session.session_id = event.session_id AND session.website_id = event.website_id');
+        }
+        this.applyFiltersToQueryBuilder(queryBuilder, normalizedFilters, {
+            eventAlias: 'event',
+            sessionAlias: 'session',
+        });
+        const results = await queryBuilder
             .groupBy('x')
             .orderBy('y', 'DESC')
             .limit(limit)
@@ -573,8 +823,9 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             .getRawMany();
         return results.map((r) => ({ x: r.x, y: Number(r.y) }));
     }
-    async getWebsiteSessionStats(websiteId, startDate, endDate) {
-        const result = await this.websiteEventRepository
+    async getWebsiteSessionStats(websiteId, startDate, endDate, filters = {}) {
+        const normalizedFilters = this.normalizeFilters(filters);
+        const queryBuilder = this.websiteEventRepository
             .createQueryBuilder('event')
             .select('COUNT(*)', 'pageviews')
             .addSelect('COUNT(DISTINCT event.session_id)', 'visitors')
@@ -586,8 +837,12 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             .andWhere('event.created_at BETWEEN :startDate AND :endDate', {
             startDate,
             endDate,
-        })
-            .getRawOne();
+        });
+        this.applyFiltersToQueryBuilder(queryBuilder, normalizedFilters, {
+            eventAlias: 'event',
+            sessionAlias: 'session',
+        });
+        const result = await queryBuilder.getRawOne();
         return {
             pageviews: Number(result.pageviews) || 0,
             visitors: Number(result.visitors) || 0,
@@ -596,20 +851,30 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             events: Number(result.events) || 0,
         };
     }
-    async getWeeklyTraffic(websiteId, startDate, endDate) {
+    async getWeeklyTraffic(websiteId, startDate, endDate, filters = {}) {
         try {
+            const normalizedFilters = this.normalizeFilters(filters);
+            const needJoinSession = this.hasSessionFilters(normalizedFilters);
+            const { conditionSql: filterConditions, params: filterParams } = this.buildSqlFilterConditions(normalizedFilters, {
+                eventAlias: 'website_event',
+                sessionAlias: 'session',
+            });
+            const joinSessionClause = needJoinSession
+                ? ' LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
+                : '';
             const results = await this.dataSource.query(`
         SELECT
           DATE_FORMAT(website_event.created_at, '%w') as dayOfWeek,
           DATE_FORMAT(website_event.created_at, '%H') as hour,
           COUNT(DISTINCT website_event.session_id) as value
-        FROM website_event
+        FROM website_event${joinSessionClause}
         WHERE website_event.website_id = ?
           AND website_event.event_type != ?
           AND website_event.created_at BETWEEN ? AND ?
+          ${filterConditions}
         GROUP BY DATE_FORMAT(website_event.created_at, '%w'), DATE_FORMAT(website_event.created_at, '%H')
         ORDER BY DATE_FORMAT(website_event.created_at, '%w') ASC, DATE_FORMAT(website_event.created_at, '%H') ASC
-        `, [websiteId, EventTypes_1.EVENT_TYPE.CUSTOM_EVENT, startDate, endDate]);
+        `, [websiteId, EventTypes_1.EVENT_TYPE.CUSTOM_EVENT, startDate, endDate, ...filterParams]);
             const days = [];
             for (let i = 0; i < 7; i++) {
                 days.push([]);
@@ -837,7 +1102,7 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             total: Number(r.count) || 0,
         }));
     }
-    async getEventStats(websiteId, startDate, endDate, unit = 'day') {
+    async getEventStats(websiteId, startDate, endDate, unit = 'day', filters = {}) {
         let dateFormat = '';
         switch (unit) {
             case 'minute':
@@ -855,7 +1120,9 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             default:
                 dateFormat = "DATE_FORMAT(event.created_at, '%Y-%m-%d')";
         }
-        const results = await this.websiteEventRepository
+        const normalizedFilters = this.normalizeFilters(filters);
+        const needJoinSession = this.hasSessionFilters(normalizedFilters);
+        const queryBuilder = this.websiteEventRepository
             .createQueryBuilder('event')
             .select('event.event_name', 'x')
             .addSelect(dateFormat, 't')
@@ -871,8 +1138,15 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             .andWhere('event.event_name IS NOT NULL')
             .groupBy('x')
             .addGroupBy('t')
-            .orderBy('t', 'ASC')
-            .getRawMany();
+            .orderBy('t', 'ASC');
+        if (needJoinSession) {
+            queryBuilder.innerJoin('session', 'session', 'session.session_id = event.session_id AND session.website_id = event.website_id');
+        }
+        this.applyFiltersToQueryBuilder(queryBuilder, normalizedFilters, {
+            eventAlias: 'event',
+            sessionAlias: 'session',
+        });
+        const results = await queryBuilder.getRawMany();
         return results.map((r) => ({ x: r.x, t: r.t, y: Number(r.y) }));
     }
     async getEventDataFields(websiteId, startDate, endDate) {
@@ -996,47 +1270,60 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             'utm_medium=paid_social',
             'utm_source=google',
         ];
-        let filterConditions = '';
-        const filterParams = [];
-        if (filters.path) {
-            filterConditions += ' AND website_event.url_path LIKE ?';
-            filterParams.push(`%${filters.path}%`);
+        const normalizedFilters = this.normalizeFilters(filters);
+        const { conditionSql: baseConditions, params: baseParams } = this.buildSqlFilterConditions(normalizedFilters, {
+            eventAlias: 'website_event',
+            sessionAlias: 'session',
+        });
+        let filterConditions = baseConditions;
+        const filterParams = [...baseParams];
+        const userNameFilter = filters.user_name ?? filters.userName;
+        if (userNameFilter) {
+            const { operator, value } = this.parseFilterValue(userNameFilter);
+            if (value !== undefined && value !== null && value !== '') {
+                const column = 'SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = \'userName\' LIMIT 1';
+                if (operator === 'c') {
+                    filterConditions += ` AND (${column}) LIKE ?`;
+                    filterParams.push(`%${value}%`);
+                }
+                else if (operator === 'dnc') {
+                    filterConditions += ` AND (${column}) NOT LIKE ?`;
+                    filterParams.push(`%${value}%`);
+                }
+                else if (operator === 'neq') {
+                    filterConditions += ` AND (${column}) != ?`;
+                    filterParams.push(value);
+                }
+                else {
+                    filterConditions += ` AND (${column}) = ?`;
+                    filterParams.push(value);
+                }
+            }
         }
-        if (filters.referrer) {
-            filterConditions += ' AND website_event.referrer_domain LIKE ?';
-            filterParams.push(`%${filters.referrer}%`);
+        const tenantNameFilter = filters.tenant_name ?? filters.tenantName;
+        if (tenantNameFilter) {
+            const { operator, value } = this.parseFilterValue(tenantNameFilter);
+            if (value !== undefined && value !== null && value !== '') {
+                const column = 'SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = \'tenantName\' LIMIT 1';
+                if (operator === 'c') {
+                    filterConditions += ` AND (${column}) LIKE ?`;
+                    filterParams.push(`%${value}%`);
+                }
+                else if (operator === 'dnc') {
+                    filterConditions += ` AND (${column}) NOT LIKE ?`;
+                    filterParams.push(`%${value}%`);
+                }
+                else if (operator === 'neq') {
+                    filterConditions += ` AND (${column}) != ?`;
+                    filterParams.push(value);
+                }
+                else {
+                    filterConditions += ` AND (${column}) = ?`;
+                    filterParams.push(value);
+                }
+            }
         }
-        if (filters.title) {
-            filterConditions += ' AND website_event.page_title LIKE ?';
-            filterParams.push(`%${filters.title}%`);
-        }
-        if (filters.country) {
-            filterConditions += ' AND session.country = ?';
-            filterParams.push(filters.country);
-        }
-        if (filters.browser) {
-            filterConditions += ' AND session.browser = ?';
-            filterParams.push(filters.browser);
-        }
-        if (filters.os) {
-            filterConditions += ' AND session.os = ?';
-            filterParams.push(filters.os);
-        }
-        if (filters.device) {
-            filterConditions += ' AND session.device = ?';
-            filterParams.push(filters.device);
-        }
-        if (filters.user_name) {
-            filterConditions +=
-                ' AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = \'userName\' LIMIT 1) = ?';
-            filterParams.push(filters.user_name);
-        }
-        if (filters.tenant_name) {
-            filterConditions +=
-                ' AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = \'tenantName\' LIMIT 1) = ?';
-            filterParams.push(filters.tenant_name);
-        }
-        const needJoinSession = filters.country || filters.browser || filters.os || filters.device;
+        const needJoinSession = this.hasSessionFilters(normalizedFilters);
         const joinSessionClause = needJoinSession
             ? ' LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
             : '';
@@ -1257,7 +1544,7 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             totaltime: Number(r.totaltime) || 0,
         }));
     }
-    async getExpandedMetrics(websiteId, type, startDate, endDate, unit = 'day', limit = 500, offset = 0) {
+    async getExpandedMetrics(websiteId, type, startDate, endDate, unit = 'day', limit = 500, offset = 0, filters = {}) {
         const SESSION_COLUMNS = [
             'browser',
             'os',
@@ -1281,14 +1568,14 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             'hostname',
         ];
         if (SESSION_COLUMNS.includes(type)) {
-            return this.getSessionExpandedMetrics(websiteId, type, startDate, endDate, limit, offset);
+            return this.getSessionExpandedMetrics(websiteId, type, startDate, endDate, limit, offset, filters);
         }
         if (EVENT_COLUMNS.includes(type)) {
             if (type === 'event') {
-                return this.getEventExpandedMetrics(websiteId, type, startDate, endDate, limit, offset);
+                return this.getEventExpandedMetrics(websiteId, type, startDate, endDate, limit, offset, filters);
             }
             else {
-                return this.getPageviewExpandedMetrics(websiteId, type, startDate, endDate, limit, offset);
+                return this.getPageviewExpandedMetrics(websiteId, type, startDate, endDate, limit, offset, filters);
             }
         }
         if (type === 'channel') {
@@ -1296,7 +1583,12 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
         }
         throw new common_1.ForbiddenException('Invalid metric type');
     }
-    async getSessionExpandedMetrics(websiteId, type, startDate, endDate, limit = 500, offset = 0) {
+    async getSessionExpandedMetrics(websiteId, type, startDate, endDate, limit = 500, offset = 0, filters = {}) {
+        const normalizedFilters = this.normalizeFilters(filters);
+        const { conditionSql: filterConditions, params: filterParams } = this.buildSqlFilterConditions(normalizedFilters, {
+            eventAlias: 'website_event',
+            sessionAlias: 'session',
+        });
         const columnMap = {
             browser: 'browser',
             os: 'os',
@@ -1345,6 +1637,7 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
         WHERE website_event.website_id = ?
           AND website_event.created_at BETWEEN ? AND ?
           AND website_event.event_type != ?
+          ${filterConditions}
         GROUP BY ${selectColumn}, website_event.session_id, website_event.visit_id
         ${countryGroupByInner}
       ) as t
@@ -1359,6 +1652,7 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             startDate,
             endDate,
             EventTypes_1.EVENT_TYPE.CUSTOM_EVENT,
+            ...filterParams,
             limit,
             offset,
         ]);
@@ -1372,7 +1666,16 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             ...(r.country && { country: r.country }),
         }));
     }
-    async getPageviewExpandedMetrics(websiteId, type, startDate, endDate, limit = 500, offset = 0) {
+    async getPageviewExpandedMetrics(websiteId, type, startDate, endDate, limit = 500, offset = 0, filters = {}) {
+        const normalizedFilters = this.normalizeFilters(filters);
+        const needJoinSession = this.hasSessionFilters(normalizedFilters);
+        const { conditionSql: filterConditions, params: filterParams } = this.buildSqlFilterConditions(normalizedFilters, {
+            eventAlias: 'website_event',
+            sessionAlias: 'session',
+        });
+        const joinSessionClause = needJoinSession
+            ? ' LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
+            : '';
         const columnMap = {
             path: 'url_path',
             entry: 'url_path',
@@ -1421,11 +1724,12 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
           COUNT(*) as c,
           MIN(website_event.created_at) as min_time,
           MAX(website_event.created_at) as max_time
-        FROM website_event
+        FROM website_event${joinSessionClause}
         ${entryExitQuery}
         WHERE website_event.website_id = ?
           AND website_event.created_at BETWEEN ? AND ?
           AND website_event.event_type != ?
+          ${filterConditions}
           ${excludeDomain}
         GROUP BY ${column}, website_event.session_id, website_event.visit_id
       ) as t
@@ -1444,6 +1748,7 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
                 startDate,
                 endDate,
                 EventTypes_1.EVENT_TYPE.CUSTOM_EVENT,
+                ...filterParams,
                 limit,
                 offset,
             ]
@@ -1452,6 +1757,7 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
                 startDate,
                 endDate,
                 EventTypes_1.EVENT_TYPE.CUSTOM_EVENT,
+                ...filterParams,
                 limit,
                 offset,
             ];
@@ -1465,7 +1771,16 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             totaltime: Number(r.totaltime) || 0,
         }));
     }
-    async getEventExpandedMetrics(websiteId, type, startDate, endDate, limit = 500, offset = 0) {
+    async getEventExpandedMetrics(websiteId, type, startDate, endDate, limit = 500, offset = 0, filters = {}) {
+        const normalizedFilters = this.normalizeFilters(filters);
+        const needJoinSession = this.hasSessionFilters(normalizedFilters);
+        const { conditionSql: filterConditions, params: filterParams } = this.buildSqlFilterConditions(normalizedFilters, {
+            eventAlias: 'website_event',
+            sessionAlias: 'session',
+        });
+        const joinSessionClause = needJoinSession
+            ? ' LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
+            : '';
         const query = `
       SELECT
         name,
@@ -1483,9 +1798,11 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
           MIN(website_event.created_at) as min_time,
           MAX(website_event.created_at) as max_time
         FROM website_event
+        ${joinSessionClause}
         WHERE website_event.website_id = ?
           AND website_event.created_at BETWEEN ? AND ?
           AND website_event.event_type = ?
+          ${filterConditions}
         GROUP BY website_event.event_name, website_event.session_id, website_event.visit_id
       ) as t
       WHERE name IS NOT NULL AND name != ''
@@ -1498,6 +1815,7 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             startDate,
             endDate,
             EventTypes_1.EVENT_TYPE.CUSTOM_EVENT,
+            ...filterParams,
             limit,
             offset,
         ]);

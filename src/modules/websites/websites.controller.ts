@@ -10,6 +10,8 @@ import {
   UseGuards,
   ForbiddenException,
 } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import type { Repository } from 'typeorm';
 import {
   ApiTags,
   ApiOperation,
@@ -25,6 +27,7 @@ import { TransferWebsiteDto } from './dto/transfer-website.dto';
 import { JwtAuthGuard } from '../../core/guard/jwt.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { getCompareDate } from '../../common/utils/date.util';
+import { Segment } from '../../entities/segment.entity';
 
 @ApiTags('网站管理')
 @Controller('websites')
@@ -35,7 +38,66 @@ export class WebsitesController {
     private readonly websitesService: WebsitesService,
     private readonly websitesStatsService: WebsitesStatsService,
     private readonly websitesAnalyticsService: WebsitesAnalyticsService,
+    @InjectRepository(Segment)
+    private readonly segmentRepository: Repository<Segment>,
   ) {}
+
+  private buildSegmentFilters(segment?: Segment) {
+    if (!segment?.parameters) {
+      return {};
+    }
+
+    const filters = segment.parameters?.filters;
+    const filterObject: Record<string, any> = {};
+
+    if (Array.isArray(filters)) {
+      filters.forEach((filter) => {
+        if (!filter?.name) return;
+        const value = filter?.value;
+        if (value === undefined || value === null || value === '') return;
+        const operator = filter?.operator;
+        filterObject[filter.name] = operator ? `${operator}.${value}` : value;
+      });
+    } else if (filters && typeof filters === 'object') {
+      Object.assign(filterObject, filters);
+    }
+
+    if (segment.type === 'cohort') {
+      const action = segment.parameters?.action;
+      if (action?.type && action?.value) {
+        if (action.type === 'path') {
+          filterObject.path = `eq.${action.value}`;
+        } else if (action.type === 'event') {
+          filterObject.event = `eq.${action.value}`;
+        }
+      }
+    }
+
+    return filterObject;
+  }
+
+  private async resolveFilters(
+    websiteId: string,
+    query: Record<string, any> = {},
+  ) {
+    const segmentIds = [query?.segment, query?.cohort].filter(Boolean);
+    if (!segmentIds.length) {
+      return query || {};
+    }
+
+    let mergedFilters: Record<string, any> = {};
+
+    for (const segmentId of segmentIds) {
+      const segment = await this.segmentRepository.findOne({
+        where: { id: segmentId, websiteId },
+      });
+      if (segment) {
+        mergedFilters = { ...mergedFilters, ...this.buildSegmentFilters(segment) };
+      }
+    }
+
+    return { ...mergedFilters, ...(query || {}) };
+  }
 
   @ApiOperation({ summary: '获取网站列表' })
   @Get()
@@ -181,6 +243,7 @@ export class WebsitesController {
     @Param('websiteId') websiteId: string,
     @Query('startAt') startAt?: number,
     @Query('endAt') endAt?: number,
+    @Query() query?: Record<string, any>,
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
@@ -195,10 +258,13 @@ export class WebsitesController {
       : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const endDate = endAt ? new Date(endAt) : new Date();
 
+    const filters = await this.resolveFilters(websiteId, query || {});
+
     const data = await this.websitesStatsService.getWebsiteStats(
       websiteId,
       startDate,
       endDate,
+      filters,
     );
 
     // 获取对比数据（上一周期）
@@ -208,6 +274,7 @@ export class WebsitesController {
       websiteId,
       compareStartDate,
       compareEndDate,
+      filters,
     );
 
     return { ...data, comparison };
@@ -257,6 +324,7 @@ export class WebsitesController {
     @Query('endAt') endAt?: number,
     @Query('unit') unit?: string,
     @Query('compare') compare?: string,
+    @Query() query?: Record<string, any>,
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
@@ -271,18 +339,22 @@ export class WebsitesController {
       : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const endDate = endAt ? new Date(endAt) : new Date();
 
+    const filters = await this.resolveFilters(websiteId, query || {});
+
     const [pageviews, sessions] = await Promise.all([
       this.websitesAnalyticsService.getPageviewStats(
         websiteId,
         startDate,
         endDate,
         unit || 'day',
+        filters,
       ),
       this.websitesAnalyticsService.getSessionStats(
         websiteId,
         startDate,
         endDate,
         unit || 'day',
+        filters,
       ),
     ]);
 
@@ -296,12 +368,14 @@ export class WebsitesController {
           compareStartDate,
           compareEndDate,
           unit || 'day',
+          filters,
         ),
         this.websitesAnalyticsService.getSessionStats(
           websiteId,
           compareStartDate,
           compareEndDate,
           unit || 'day',
+          filters,
         ),
       ]);
 
@@ -330,6 +404,7 @@ export class WebsitesController {
     @Param('websiteId') websiteId: string,
     @Query('startAt') startAt: number,
     @Query('endAt') endAt: number,
+    @Query() query?: Record<string, any>,
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
@@ -342,10 +417,13 @@ export class WebsitesController {
     const startDate = new Date(startAt);
     const endDate = new Date(endAt);
 
+    const filters = await this.resolveFilters(websiteId, query || {});
+
     return this.websitesAnalyticsService.getWeeklyTraffic(
       websiteId,
       startDate,
       endDate,
+      filters,
     );
   }
 
@@ -357,6 +435,7 @@ export class WebsitesController {
     @Param('websiteId') websiteId: string,
     @Query('startAt') startAt: number,
     @Query('endAt') endAt: number,
+    @Query() query?: Record<string, any>,
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
@@ -369,10 +448,13 @@ export class WebsitesController {
     const startDate = new Date(startAt);
     const endDate = new Date(endAt);
 
+    const filters = await this.resolveFilters(websiteId, query || {});
+
     const stats = await this.websitesAnalyticsService.getWebsiteSessionStats(
       websiteId,
       startDate,
       endDate,
+      filters,
     );
     return Object.keys(stats).reduce(
       (obj, key) => {
@@ -401,6 +483,9 @@ export class WebsitesController {
     @Query('search') search?: string,
     @Query('user_name') userName?: string,
     @Query('tenant_name') tenantName?: string,
+    @Query('userName') userNameAlias?: string,
+    @Query('tenantName') tenantNameAlias?: string,
+    @Query() query?: Record<string, any>,
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
@@ -415,6 +500,10 @@ export class WebsitesController {
       : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const endDate = endAt ? new Date(endAt) : new Date();
 
+    const filters = await this.resolveFilters(websiteId, query || {});
+    const resolvedUserName = userName ?? userNameAlias;
+    const resolvedTenantName = tenantName ?? tenantNameAlias;
+
     return this.websitesAnalyticsService.getWebsiteSessions(
       websiteId,
       startDate,
@@ -422,8 +511,9 @@ export class WebsitesController {
       page ? Number(page) : 1,
       pageSize ? Number(pageSize) : 20,
       search,
-      userName,
-      tenantName,
+      resolvedUserName,
+      resolvedTenantName,
+      filters,
     );
   }
 
@@ -463,6 +553,7 @@ export class WebsitesController {
     @Query('pageSize') pageSize?: number,
     @Query('search') search?: string,
     @Query('eventType') eventType?: number,
+    @Query() query?: Record<string, any>,
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
@@ -477,6 +568,8 @@ export class WebsitesController {
       : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const endDate = endAt ? new Date(endAt) : new Date();
 
+    const filters = await this.resolveFilters(websiteId, query || {});
+
     return this.websitesAnalyticsService.getWebsiteEvents(
       websiteId,
       startDate,
@@ -485,6 +578,7 @@ export class WebsitesController {
       pageSize ? Number(pageSize) : 20,
       search,
       eventType ? Number(eventType) : undefined,
+      filters,
     );
   }
 
@@ -500,6 +594,7 @@ export class WebsitesController {
     @Query('endAt') endAt?: number,
     @Query('unit') unit?: string,
     @Query('timezone') timezone?: string,
+    @Query() query?: Record<string, any>,
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
@@ -514,11 +609,14 @@ export class WebsitesController {
       : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const endDate = endAt ? new Date(endAt) : new Date();
 
+    const filters = await this.resolveFilters(websiteId, query || {});
+
     return this.websitesAnalyticsService.getEventStats(
       websiteId,
       startDate,
       endDate,
       unit || 'day',
+      filters,
     );
   }
 
@@ -552,6 +650,7 @@ export class WebsitesController {
     @Query('browser') browser?: string,
     @Query('os') os?: string,
     @Query('device') device?: string,
+    @Query() query?: Record<string, any>,
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
@@ -591,6 +690,18 @@ export class WebsitesController {
       'hostname',
     ];
 
+    const baseFilters = {
+      ...(query || {}),
+      path,
+      referrer,
+      title,
+      country,
+      browser,
+      os,
+      device,
+    };
+    const filters = await this.resolveFilters(websiteId, baseFilters);
+
     if (SESSION_COLUMNS.includes(type)) {
       return this.websitesAnalyticsService.getSessionMetrics(
         websiteId,
@@ -599,6 +710,7 @@ export class WebsitesController {
         endDate,
         limit ? Number(limit) : 500,
         offset ? Number(offset) : 0,
+        filters,
       );
     }
 
@@ -611,6 +723,7 @@ export class WebsitesController {
           endDate,
           limit ? Number(limit) : 500,
           offset ? Number(offset) : 0,
+          filters,
         );
       } else {
         return this.websitesAnalyticsService.getPageviewMetrics(
@@ -620,21 +733,12 @@ export class WebsitesController {
           endDate,
           limit ? Number(limit) : 500,
           offset ? Number(offset) : 0,
+          filters,
         );
       }
     }
 
     if (type === 'channel') {
-      // 构建过滤条件对象
-      const filters: Record<string, any> = {};
-      if (path) filters.path = path;
-      if (referrer) filters.referrer = referrer;
-      if (title) filters.title = title;
-      if (country) filters.country = country;
-      if (browser) filters.browser = browser;
-      if (os) filters.os = os;
-      if (device) filters.device = device;
-
       return this.websitesAnalyticsService.getChannelMetrics(
         websiteId,
         startDate,
@@ -664,6 +768,7 @@ export class WebsitesController {
     @Query('timezone') timezone?: string,
     @Query('limit') limit?: number,
     @Query('offset') offset?: number,
+    @Query() query?: Record<string, any>,
     @CurrentUser() user?: any,
   ) {
     const shareToken = user?.shareToken;
@@ -678,6 +783,8 @@ export class WebsitesController {
       : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const endDate = endAt ? new Date(endAt) : new Date();
 
+    const filters = await this.resolveFilters(websiteId, query || {});
+
     return this.websitesAnalyticsService.getExpandedMetrics(
       websiteId,
       type,
@@ -686,6 +793,7 @@ export class WebsitesController {
       unit || 'day',
       limit ? Number(limit) : 500,
       offset ? Number(offset) : 0,
+      filters,
     );
   }
 

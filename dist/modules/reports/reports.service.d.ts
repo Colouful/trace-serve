@@ -2,6 +2,7 @@ import { Repository, DataSource } from 'typeorm';
 import { Report } from '../../entities/report.entity';
 import { WebsiteEvent } from '../../entities/website-event.entity';
 import { Session } from '../../entities/session.entity';
+import { Segment } from '../../entities/segment.entity';
 import { CreateReportDto } from './dto/create-report.dto';
 import { UpdateReportDto } from './dto/update-report.dto';
 import { BreakdownParametersDto } from './dto/breakdown.dto';
@@ -12,8 +13,11 @@ export declare class ReportsService {
     private reportRepository;
     private websiteEventRepository;
     private sessionRepository;
+    private segmentRepository;
     private dataSource;
-    constructor(reportRepository: Repository<Report>, websiteEventRepository: Repository<WebsiteEvent>, sessionRepository: Repository<Session>, dataSource: DataSource);
+    constructor(reportRepository: Repository<Report>, websiteEventRepository: Repository<WebsiteEvent>, sessionRepository: Repository<Session>, segmentRepository: Repository<Segment>, dataSource: DataSource);
+    private buildSegmentFilters;
+    private resolveFilters;
     findAll(websiteId: string, type?: string, page?: number, pageSize?: number, search?: string): Promise<{
         data: Report[];
         count: number;
