@@ -28,7 +28,7 @@ export class AiQueryHistoryService {
     const historyId = uuidv4();
     const detailId = uuidv4();
 
-    // 保存主表
+    // 保存主表（sessionId 可选，兼容旧数据）
     const history = this.historyRepository.create({
       historyId,
       ...historyDto,
@@ -70,6 +70,28 @@ export class AiQueryHistoryService {
     return this.detailRepository.findOne({
       where: { historyId },
     });
+  }
+
+  /**
+   * 按会话拉取多轮历史（用于恢复完整对话）
+   */
+  async getHistoryBySession(sessionId: string): Promise<
+    Array<{ history: AiQueryHistory; detail: AiQueryHistoryDetail }>
+  > {
+    const histories = await this.historyRepository.find({
+      where: { sessionId, isDeleted: 0 },
+      order: { createdAt: 'ASC' },
+    });
+    const result: Array<{ history: AiQueryHistory; detail: AiQueryHistoryDetail }> = [];
+    for (const h of histories) {
+      const detail = await this.detailRepository.findOne({
+        where: { historyId: h.historyId },
+      });
+      if (detail) {
+        result.push({ history: h, detail });
+      }
+    }
+    return result;
   }
 
   /**

@@ -1,6 +1,7 @@
 export declare class CreateQueryHistoryDto {
     websiteId: string;
     userId: string;
+    sessionId?: string;
     title?: string;
     question: string;
     sqlPreview?: string;

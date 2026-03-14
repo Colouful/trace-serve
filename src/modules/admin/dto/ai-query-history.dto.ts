@@ -10,6 +10,11 @@ export class CreateQueryHistoryDto {
   @IsString()
   userId: string;
 
+  @ApiProperty({ description: '会话ID，同一对话内多轮共用', required: false })
+  @IsOptional()
+  @IsString()
+  sessionId?: string;
+
   @ApiProperty({ description: '查询标题', required: false })
   @IsOptional()
   @IsString()

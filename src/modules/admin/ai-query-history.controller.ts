@@ -48,6 +48,12 @@ export class AiQueryHistoryController {
     );
   }
 
+  @ApiOperation({ summary: '按会话拉取多轮历史' })
+  @Get('session/:sessionId')
+  async getHistoryBySession(@Param('sessionId') sessionId: string) {
+    return this.aiQueryHistoryService.getHistoryBySession(sessionId);
+  }
+
   @ApiOperation({ summary: '获取查询历史详情' })
   @Get(':historyId/detail')
   async getQueryHistoryDetail(@Param('historyId') historyId: string) {

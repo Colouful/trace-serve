@@ -21,6 +21,10 @@ export class AiQueryHistory {
   @Index()
   userId: string;
 
+  @Column({ name: 'session_id', type: 'varchar', length: 36, nullable: true, comment: '会话ID，同一对话内多轮共用一个UUID' })
+  @Index()
+  sessionId: string | null;
+
   @Column({ type: 'varchar', length: 255, nullable: true, comment: '查询标题' })
   title: string;
 

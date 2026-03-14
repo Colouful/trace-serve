@@ -12,6 +12,10 @@ export declare class AiQueryHistoryService {
     }>;
     getQueryHistory(websiteId: string, userId: string, limit?: number): Promise<AiQueryHistory[]>;
     getQueryHistoryDetail(historyId: string): Promise<AiQueryHistoryDetail>;
+    getHistoryBySession(sessionId: string): Promise<Array<{
+        history: AiQueryHistory;
+        detail: AiQueryHistoryDetail;
+    }>>;
     deleteQueryHistory(historyId: string): Promise<{
         success: boolean;
     }>;

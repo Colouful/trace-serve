@@ -58,6 +58,22 @@ let AiQueryHistoryService = class AiQueryHistoryService {
             where: { historyId },
         });
     }
+    async getHistoryBySession(sessionId) {
+        const histories = await this.historyRepository.find({
+            where: { sessionId, isDeleted: 0 },
+            order: { createdAt: 'ASC' },
+        });
+        const result = [];
+        for (const h of histories) {
+            const detail = await this.detailRepository.findOne({
+                where: { historyId: h.historyId },
+            });
+            if (detail) {
+                result.push({ history: h, detail });
+            }
+        }
+        return result;
+    }
     async deleteQueryHistory(historyId) {
         await this.historyRepository.update({ historyId }, { isDeleted: 1 });
         return { success: true };

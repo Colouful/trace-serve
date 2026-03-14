@@ -29,6 +29,11 @@ __decorate([
     __metadata("design:type", String)
 ], AiQueryHistory.prototype, "userId", void 0);
 __decorate([
+    (0, typeorm_1.Column)({ name: 'session_id', type: 'varchar', length: 36, nullable: true, comment: '会话ID，同一对话内多轮共用一个UUID' }),
+    (0, typeorm_1.Index)(),
+    __metadata("design:type", String)
+], AiQueryHistory.prototype, "sessionId", void 0);
+__decorate([
     (0, typeorm_1.Column)({ type: 'varchar', length: 255, nullable: true, comment: '查询标题' }),
     __metadata("design:type", String)
 ], AiQueryHistory.prototype, "title", void 0);

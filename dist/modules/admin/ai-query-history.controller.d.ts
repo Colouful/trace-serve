@@ -8,6 +8,10 @@ export declare class AiQueryHistoryController {
         detailId: string;
     }>;
     getQueryHistory(websiteId: string, userId: string, limit?: string): Promise<import("../../entities/ai-query-history.entity").AiQueryHistory[]>;
+    getHistoryBySession(sessionId: string): Promise<{
+        history: import("../../entities/ai-query-history.entity").AiQueryHistory;
+        detail: import("../../entities/ai-query-history-detail.entity").AiQueryHistoryDetail;
+    }[]>;
     getQueryHistoryDetail(historyId: string): Promise<import("../../entities/ai-query-history-detail.entity").AiQueryHistoryDetail>;
     deleteQueryHistory(historyId: string): Promise<{
         success: boolean;

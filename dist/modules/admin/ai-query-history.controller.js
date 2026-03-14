@@ -29,6 +29,9 @@ let AiQueryHistoryController = class AiQueryHistoryController {
         const limitNum = limit ? parseInt(limit, 10) : 50;
         return this.aiQueryHistoryService.getQueryHistory(websiteId, userId, limitNum);
     }
+    async getHistoryBySession(sessionId) {
+        return this.aiQueryHistoryService.getHistoryBySession(sessionId);
+    }
     async getQueryHistoryDetail(historyId) {
         return this.aiQueryHistoryService.getQueryHistoryDetail(historyId);
     }
@@ -58,6 +61,14 @@ __decorate([
     __metadata("design:paramtypes", [String, String, String]),
     __metadata("design:returntype", Promise)
 ], AiQueryHistoryController.prototype, "getQueryHistory", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({ summary: '按会话拉取多轮历史' }),
+    (0, common_1.Get)('session/:sessionId'),
+    __param(0, (0, common_1.Param)('sessionId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", Promise)
+], AiQueryHistoryController.prototype, "getHistoryBySession", null);
 __decorate([
     (0, swagger_1.ApiOperation)({ summary: '获取查询历史详情' }),
     (0, common_1.Get)(':historyId/detail'),

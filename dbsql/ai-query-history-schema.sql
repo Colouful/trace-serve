@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS `ai_query_history` (
   `history_id` VARCHAR(36) NOT NULL COMMENT '历史记录主键，UUID格式',
   `website_id` VARCHAR(36) NOT NULL COMMENT '项目标识，关联website表',
   `user_id` VARCHAR(36) NOT NULL COMMENT '用户标识，关联user表',
+  `session_id` VARCHAR(36) DEFAULT NULL COMMENT '会话ID，同一对话内多轮共用一个UUID，用于按会话拉取与分组',
   `title` VARCHAR(255) DEFAULT NULL COMMENT '查询历史标题，如"昨日活跃用户查询"',
   `question` TEXT NOT NULL COMMENT '用户原始问题，用于快速预览',
   `sql_preview` TEXT DEFAULT NULL COMMENT 'SQL语句预览（截取前200字符），用于列表展示',
@@ -26,6 +27,7 @@ CREATE TABLE IF NOT EXISTS `ai_query_history` (
   `is_deleted` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '软删除标记：0=正常，1=已删除',
   PRIMARY KEY (`history_id`),
   INDEX `idx_website_user_updated` (`website_id`, `user_id`, `updated_at` DESC) COMMENT '按项目和用户快速按时间倒序查询',
+  INDEX `idx_website_user_session_created` (`website_id`, `user_id`, `session_id`, `created_at` ASC) COMMENT '按项目+用户+会话+创建时间查询（多轮会话）',
   INDEX `idx_user_created` (`user_id`, `created_at` DESC) COMMENT '按用户查询历史记录',
   INDEX `idx_is_deleted` (`is_deleted`) COMMENT '软删除过滤索引'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='AI查询历史主表，用于侧边栏快速拉取用户的历史查询记录列表';
@@ -59,8 +61,9 @@ CREATE TABLE IF NOT EXISTS `ai_query_history_detail` (
 -- ai_query_history 表索引：
 -- 1. PRIMARY KEY (history_id): 主键索引
 -- 2. idx_website_user_updated: 核心查询索引，支持按项目+用户+时间倒序快速查询
--- 3. idx_user_created: 支持按用户查询所有历史记录
--- 4. idx_is_deleted: 软删除过滤索引，提升查询性能
+-- 3. idx_website_user_session_created: 按会话拉取多轮历史（GET /session/:sessionId）
+-- 4. idx_user_created: 支持按用户查询所有历史记录
+-- 5. idx_is_deleted: 软删除过滤索引，提升查询性能
 --
 -- ai_query_history_detail 表索引：
 -- 1. PRIMARY KEY (detail_id): 主键索引
@@ -85,9 +88,9 @@ CREATE TABLE IF NOT EXISTS `ai_query_history_detail` (
 -- WHERE history_id = 'xxx'
 -- ORDER BY created_at DESC;
 --
--- 3. 插入新的查询历史
--- INSERT INTO ai_query_history (history_id, website_id, user_id, title, question, sql_preview, result_count, execution_time)
--- VALUES (UUID(), 'website_id', 'user_id', '查询标题', '用户问题', 'SELECT ...', 100, 250);
+-- 3. 插入新的查询历史（session_id 可选，同一对话内多轮使用相同 session_id）
+-- INSERT INTO ai_query_history (history_id, website_id, user_id, session_id, title, question, sql_preview, result_count, execution_time)
+-- VALUES (UUID(), 'website_id', 'user_id', 'session_uuid_or_null', '查询标题', '用户问题', 'SELECT ...', 100, 250);
 --
 -- INSERT INTO ai_query_history_detail (detail_id, history_id, query_type, sql_statement, sql_explanation, ai_insights, result_summary, status, execution_time)
 -- VALUES (UUID(), 'history_id', 'ai_sql_query', 'SELECT ...', 'SQL说明', 'AI洞察', '{"total": 100, "preview": [...]}', 'success', 250);
@@ -102,3 +105,16 @@ CREATE TABLE IF NOT EXISTS `ai_query_history_detail` (
 -- 2. 定期物理删除超过180天的已软删除记录
 -- DELETE FROM ai_query_history WHERE is_deleted = 1 AND updated_at < DATE_SUB(NOW(), INTERVAL 180 DAY);
 -- DELETE FROM ai_query_history_detail WHERE history_id NOT IN (SELECT history_id FROM ai_query_history);
+
+-- ============================================================================
+-- 已有库迁移（插入 session_id 字段与索引）
+-- ============================================================================
+-- 若表已存在且无 session_id 列，执行以下 SQL 进行升级：
+--
+-- 为 ai_query_history 表增加 session_id 列（可空，用于多轮会话分组）
+-- ALTER TABLE `ai_query_history`
+--   ADD COLUMN `session_id` VARCHAR(36) DEFAULT NULL COMMENT '会话ID，同一对话内多轮共用一个UUID，用于按会话拉取与分组' AFTER `user_id`;
+--
+-- 按会话查询的复合索引（便于 GET /session/:sessionId 按 websiteId + userId + sessionId + 时间 查询）
+-- ALTER TABLE `ai_query_history`
+--   ADD INDEX `idx_website_user_session_created` (`website_id`, `user_id`, `session_id`, `created_at` ASC) COMMENT '按项目+用户+会话+创建时间查询';

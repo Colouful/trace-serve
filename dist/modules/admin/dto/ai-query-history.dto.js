@@ -26,6 +26,12 @@ __decorate([
     __metadata("design:type", String)
 ], CreateQueryHistoryDto.prototype, "userId", void 0);
 __decorate([
+    (0, swagger_1.ApiProperty)({ description: '会话ID，同一对话内多轮共用', required: false }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], CreateQueryHistoryDto.prototype, "sessionId", void 0);
+__decorate([
     (0, swagger_1.ApiProperty)({ description: '查询标题', required: false }),
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),
