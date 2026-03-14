@@ -6,6 +6,7 @@
   "private": true,
   "license": "",
   "scripts": {
+    "kill:80": "lsof -ti :80 | xargs kill 2>/dev/null || true",
     "build": "nest build && npm run copy:geoip",
     "copy:geoip": "mkdir -p dist/data && (cp data/GeoLite2-City.mmdb dist/data/ && echo '✅ GeoLite2-City.mmdb copied to dist/data/' || echo '⚠️  Warning: GeoLite2-City.mmdb not found, skipping copy')",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
@@ -34,6 +35,7 @@
     "@types/cache-manager": "^4.0.2",
     "@types/passport-local": "^1.0.38",
     "axios": "^1.6.8",
+    "openai": "^4.76.0",
     "bcryptjs": "^2.4.3",
     "cache-manager": "^4.0.0",
     "cache-manager-ioredis": "^2.1.0",
@@ -51,6 +53,7 @@
     "moment": "^2.30.1",
     "mysql2": "^3.9.1",
     "nestjs-redis": "^1.3.3",
+    "openai": "^6.29.0",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "passport-local": "^1.0.0",

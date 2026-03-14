@@ -89,6 +89,11 @@
 
 错误响应体由项目统一异常过滤器返回，通常包含 `message` 等字段。
 
+**前端使用说明（全局响应包装）：** 接口实际 HTTP 响应会被统一包装为 `{ data, code, message }`。因此：
+- 行数据数组在 **`response.data.data`**（分页时为当前页行数据，未分页时为全部行数据）。
+- 分页信息在 **`response.data.total`**、**`response.data.pageNum`**、**`response.data.pageSize`**。
+- 请勿对 `response.data` 直接使用数组方法（如 `.slice()`），应使用 `response.data.data` 作为列表数据。
+
 ---
 
 ## 6. 一键可复制示例（Agent / 脚本直用）

@@ -37,6 +37,7 @@ const reports_module_1 = require("./modules/reports/reports.module");
 const scripts_module_1 = require("./modules/scripts/scripts.module");
 const permissions_module_1 = require("./common/services/permissions.module");
 const tracking_module_1 = require("./modules/tracking/tracking.module");
+const ai_module_1 = require("./modules/ai/ai.module");
 const envFilePath = [];
 exports.SPEED_ENV = process.env.SPEED_ENV || 'dev';
 console.log('SPEED_ENV', exports.SPEED_ENV);
@@ -107,6 +108,7 @@ exports.AppModule = AppModule = __decorate([
             scripts_module_1.ScriptsModule,
             permissions_module_1.PermissionsModule,
             tracking_module_1.TrackingModule,
+            ai_module_1.AiModule,
         ],
         controllers: [app_controller_1.AppController],
         providers: [

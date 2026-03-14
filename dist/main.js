@@ -83,7 +83,9 @@ async function bootstrap() {
     else {
         console.log('Swagger 文档已禁用');
     }
-    await app.listen(ServerListen_1.PORT);
+    const port = Number(configService.get('PORT')) || ServerListen_1.PORT;
+    await app.listen(port);
+    console.log(`服务已启动: http://localhost:${port}/api`);
 }
 bootstrap();
 //# sourceMappingURL=main.js.map

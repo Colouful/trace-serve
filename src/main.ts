@@ -67,6 +67,8 @@ async function bootstrap() {
     console.log('Swagger 文档已禁用');
   }
 
-  await app.listen(PORT);
+  const port = Number(configService.get('PORT')) || PORT;
+  await app.listen(port);
+  console.log(`服务已启动: http://localhost:${port}/api`);
 }
 bootstrap();
