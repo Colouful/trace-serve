@@ -188,6 +188,18 @@ function toOpenAIBody(body) {
         stream: body.stream,
     };
 }
+function getProxyDeniedMessage(err) {
+    const status = err?.status ?? err?.response?.status;
+    if (status !== 403)
+        return null;
+    const body = (typeof err?.message === 'string' ? err.message : '') + (typeof err?.error === 'string' ? err.error : '');
+    if (body.includes('ERR_ACCESS_DENIED') ||
+        (body.includes('Access Denied') && body.includes('squid')) ||
+        body.includes('squid.100credit.com')) {
+        return '代理拒绝访问千问域名，请联系运维在 Squid 上放行 dashscope.aliyuncs.com';
+    }
+    return null;
+}
 let AiDashscopeService = AiDashscopeService_1 = class AiDashscopeService {
     constructor() {
         this.logger = new common_1.Logger(AiDashscopeService_1.name);
@@ -244,10 +256,14 @@ let AiDashscopeService = AiDashscopeService_1 = class AiDashscopeService {
         }
         catch (err) {
             const duration = Date.now() - startTime;
+            const proxyMsg = getProxyDeniedMessage(err);
             const nodeCode = err?.code;
             const nodeCause = err?.cause?.message ?? (typeof err?.cause === 'string' ? err.cause : err?.cause != null ? String(err.cause) : undefined);
-            this.logger.error(`千问请求失败 ${duration}ms: ${err?.message} | code=${nodeCode ?? '—'} cause=${nodeCause ?? '—'}`);
-            console.error('[AiDashscope] 千问请求失败', { message: err?.message, code: nodeCode, cause: nodeCause });
+            this.logger.error(`千问请求失败 ${duration}ms: ${proxyMsg ?? err?.message} | code=${nodeCode ?? '—'} cause=${nodeCause ?? '—'}`);
+            console.error('[AiDashscope] 千问请求失败', { message: proxyMsg ?? err?.message, code: nodeCode, cause: nodeCause });
+            if (proxyMsg) {
+                throw new common_1.HttpException({ message: proxyMsg }, common_1.HttpStatus.FORBIDDEN);
+            }
             const status = err?.status ?? err?.response?.status;
             const data = err?.error ?? err?.response?.data;
             const message = (data?.error?.message ?? data?.message ?? data?.code ?? err?.message) ||
@@ -292,10 +308,14 @@ let AiDashscopeService = AiDashscopeService_1 = class AiDashscopeService {
             this.logger.log(`千问流式完成 ${duration}ms | chunks: ${chunkCount}`);
         }
         catch (err) {
+            const proxyMsg = getProxyDeniedMessage(err);
             const code = err?.code;
             const cause = err?.cause?.message ?? (typeof err?.cause === 'string' ? err.cause : err?.cause != null ? String(err.cause) : undefined);
-            this.logger.error(`千问流式失败: ${err?.message} | code=${code ?? '—'} cause=${cause ?? '—'}`);
-            console.error('[AiDashscope] 千问流式失败', { message: err?.message, code, cause });
+            this.logger.error(`千问流式失败: ${proxyMsg ?? err?.message} | code=${code ?? '—'} cause=${cause ?? '—'}`);
+            console.error('[AiDashscope] 千问流式失败', { message: proxyMsg ?? err?.message, code, cause });
+            if (proxyMsg) {
+                throw new Error(proxyMsg);
+            }
             throw err;
         }
     }
