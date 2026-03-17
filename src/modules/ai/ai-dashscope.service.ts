@@ -1,5 +1,9 @@
 import { Injectable, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import OpenAI from 'openai';
+import { HttpsProxyAgent } from 'https-proxy-agent';
+import * as http from 'http';
+import * as https from 'https';
+import { Readable } from 'stream';
 
 const DASHSCOPE_BASE_URL = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
 const DEFAULT_MODEL = 'qwen3.5-plus';
@@ -12,6 +16,112 @@ const MODEL_ALIAS: Record<string, string> = {
 function resolveModel(model: string | undefined): string {
   const name = model || DEFAULT_MODEL;
   return MODEL_ALIAS[name] ?? name;
+}
+
+/** 直连阿里云，不走系统代理 */
+const directHttpAgent = new http.Agent({ keepAlive: true });
+const directHttpsAgent = new https.Agent({
+  keepAlive: true,
+  rejectUnauthorized: true,
+});
+
+/**
+ * 当配置了 HTTP_PROXY_HOST + HTTP_PROXY_PORT 时返回代理 Agent（预发等环境出网需走代理）；
+ * 否则返回直连 Agent。
+ */
+function buildAgents(): { httpAgent: http.Agent; httpsAgent: https.Agent } {
+  const host = process.env.HTTP_PROXY_HOST;
+  const port = process.env.HTTP_PROXY_PORT;
+  if (host && port) {
+    const user = process.env.HTTP_PROXY_USERNAME;
+    const pass = process.env.HTTP_PROXY_PASSWORD;
+    let proxyUrl = `http://${host}:${port}`;
+    if (user != null && user !== '') {
+      const encoded =
+        encodeURIComponent(user) +
+        ':' +
+        (pass != null && pass !== '' ? encodeURIComponent(pass) : '');
+      proxyUrl = `http://${encoded}@${host}:${port}`;
+    }
+    const proxyAgent = new HttpsProxyAgent(proxyUrl) as unknown as https.Agent;
+    return { httpAgent: proxyAgent as unknown as http.Agent, httpsAgent: proxyAgent };
+  }
+  return { httpAgent: directHttpAgent, httpsAgent: directHttpsAgent };
+}
+
+/**
+ * OpenAI SDK 使用 fetch，不支持 httpAgent。当需要走代理时，通过 Node https.request + 代理 Agent 发起请求。
+ */
+function createProxyFetch(httpsAgent: https.Agent): (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> {
+  return (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    return new Promise((resolve, reject) => {
+      const url = typeof input === 'string' ? new URL(input) : input instanceof URL ? input : new URL((input as Request).url);
+      const method = (init?.method ?? (input instanceof Request ? (input as Request).method : 'GET')).toUpperCase();
+      const headers = init?.headers ?? (input instanceof Request ? (input as Request).headers : undefined);
+      const body = init?.body ?? (input instanceof Request ? (input as Request).body : undefined);
+      const signal = init?.signal ?? (input instanceof Request ? (input as Request).signal : undefined);
+
+      const headerRecord: Record<string, string> = {};
+      if (headers) {
+        if (headers instanceof Headers) {
+          headers.forEach((v, k) => { headerRecord[k] = v; });
+        } else if (Array.isArray(headers)) {
+          headers.forEach(([k, v]) => { headerRecord[k] = String(v); });
+        } else {
+          Object.assign(headerRecord, headers);
+        }
+      }
+
+      const isHttps = url.protocol === 'https:';
+      const mod = isHttps ? https : http;
+      const agent = isHttps ? httpsAgent : (httpsAgent as unknown as http.Agent);
+      const options: https.RequestOptions = {
+        hostname: url.hostname,
+        port: url.port || (isHttps ? 443 : 80),
+        path: url.pathname + url.search,
+        method,
+        headers: headerRecord,
+        agent,
+        rejectUnauthorized: isHttps,
+      };
+
+      const req = mod.request(options, (res) => {
+        const resHeaders = new Headers();
+        for (const [k, v] of Object.entries(res.headers)) {
+          if (typeof v === 'string') resHeaders.set(k, v);
+          else if (Array.isArray(v)) resHeaders.set(k, v.join(', '));
+        }
+        const bodyStream = Readable.toWeb(res) as ReadableStream<Uint8Array>;
+        resolve(new Response(bodyStream, {
+          status: res.statusCode ?? 0,
+          statusText: res.statusMessage ?? '',
+          headers: resHeaders,
+        }));
+      });
+
+      req.on('error', reject);
+      if (signal) {
+        signal.addEventListener('abort', () => {
+          req.destroy();
+          reject(new DOMException('Aborted', 'AbortError'));
+        });
+      }
+
+      if (body != null && body !== '') {
+        if (typeof body === 'string' || Buffer.isBuffer(body)) {
+          req.write(body);
+          req.end();
+        } else if (body instanceof ReadableStream) {
+          const nodeStream = Readable.fromWeb(body as ReadableStream<Uint8Array>);
+          nodeStream.pipe(req);
+        } else {
+          req.end();
+        }
+      } else {
+        req.end();
+      }
+    });
+  };
 }
 
 /** OpenAI 兼容请求体（百炼 compatible-mode） */
@@ -66,10 +176,33 @@ function toOpenAIBody(body: Record<string, unknown>): ChatCompletionParams {
 @Injectable()
 export class AiDashscopeService {
   private readonly logger = new Logger(AiDashscopeService.name);
+  private agentsCache: { httpAgent: http.Agent; httpsAgent: https.Agent } | null = null;
+  private proxyFetch: ((input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) | null = null;
+
+  /** 仅在预发/生产且配置了代理时走代理，本地直连避免超时。 */
+  private getClientOptions(): { fetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> } {
+    const isPreOrProd = process.env.SPEED_ENV === 'pre' || process.env.SPEED_ENV === 'prod';
+    const useProxy = isPreOrProd && process.env.HTTP_PROXY_HOST && process.env.HTTP_PROXY_PORT;
+    if (useProxy) {
+      if (!this.proxyFetch) this.proxyFetch = createProxyFetch(this.getAgents().httpsAgent);
+      return { fetch: this.proxyFetch };
+    }
+    return {};
+  }
+
+  private getAgents(): { httpAgent: http.Agent; httpsAgent: https.Agent } {
+    if (!this.agentsCache) {
+      this.agentsCache = buildAgents();
+      if (process.env.HTTP_PROXY_HOST && process.env.HTTP_PROXY_PORT) {
+        this.logger.log('千问使用 HTTP 代理');
+      }
+    }
+    return this.agentsCache;
+  }
 
   /**
    * 调用百炼 OpenAI 兼容 Chat Completions 接口（compatible-mode），模型默认 qwen3.5-plus。
-   * 直连 dashscope，含超时与重试。
+   * 配置了 HTTP_PROXY_* 时经代理访问，否则直连；含超时与重试。
    */
   async forwardGeneration(
     apiKey: string,
@@ -85,6 +218,7 @@ export class AiDashscopeService {
       baseURL: DASHSCOPE_BASE_URL,
       timeout: 60000,
       maxRetries: 2,
+      ...this.getClientOptions(),
     });
 
     const startTime = Date.now();
@@ -134,7 +268,7 @@ export class AiDashscopeService {
 
   /**
    * 流式调用百炼 Chat Completions，返回 OpenAI 兼容的 SSE 块迭代器。
-   * 用于 stream: true 时由 controller 写入 Response，60s 超时。
+   * 配置了 HTTP_PROXY_* 时经代理访问，否则直连；60s 超时。
    */
   async *forwardGenerationStream(
     apiKey: string,
@@ -150,6 +284,7 @@ export class AiDashscopeService {
       baseURL: DASHSCOPE_BASE_URL,
       timeout: 60000,
       maxRetries: 2,
+      ...this.getClientOptions(),
     });
 
     const startTime = Date.now();
