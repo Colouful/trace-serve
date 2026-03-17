@@ -1,5 +1,6 @@
 import { Injectable, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import OpenAI from 'openai';
+import { HttpsProxyAgent } from 'https-proxy-agent';
 import * as http from 'http';
 import * as https from 'https';
 
@@ -17,11 +18,35 @@ function resolveModel(model: string | undefined): string {
 }
 
 /** 直连阿里云，不走系统代理，避免本地代理导致数十秒延迟 */
-const httpAgent = new http.Agent({ keepAlive: true });
-const httpsAgent = new https.Agent({
+const directHttpAgent = new http.Agent({ keepAlive: true });
+const directHttpsAgent = new https.Agent({
   keepAlive: true,
   rejectUnauthorized: true,
 });
+
+/**
+ * 当配置了 HTTP_PROXY_HOST + HTTP_PROXY_PORT 时返回代理 Agent（预发等环境出网需走代理）；
+ * 否则返回直连 Agent。
+ */
+function buildAgents(): { httpAgent: http.Agent; httpsAgent: https.Agent } {
+  const host = process.env.HTTP_PROXY_HOST;
+  const port = process.env.HTTP_PROXY_PORT;
+  if (host && port) {
+    const user = process.env.HTTP_PROXY_USERNAME;
+    const pass = process.env.HTTP_PROXY_PASSWORD;
+    let proxyUrl = `http://${host}:${port}`;
+    if (user != null && user !== '') {
+      const encoded =
+        encodeURIComponent(user) +
+        ':' +
+        (pass != null && pass !== '' ? encodeURIComponent(pass) : '');
+      proxyUrl = `http://${encoded}@${host}:${port}`;
+    }
+    const proxyAgent = new HttpsProxyAgent(proxyUrl) as unknown as https.Agent;
+    return { httpAgent: proxyAgent as unknown as http.Agent, httpsAgent: proxyAgent };
+  }
+  return { httpAgent: directHttpAgent, httpsAgent: directHttpsAgent };
+}
 
 /** OpenAI 兼容请求体（百炼 compatible-mode） */
 export interface ChatCompletionParams {
@@ -75,10 +100,21 @@ function toOpenAIBody(body: Record<string, unknown>): ChatCompletionParams {
 @Injectable()
 export class AiDashscopeService {
   private readonly logger = new Logger(AiDashscopeService.name);
+  private agentsCache: { httpAgent: http.Agent; httpsAgent: https.Agent } | null = null;
+
+  private getAgents(): { httpAgent: http.Agent; httpsAgent: https.Agent } {
+    if (!this.agentsCache) {
+      this.agentsCache = buildAgents();
+      if (process.env.HTTP_PROXY_HOST && process.env.HTTP_PROXY_PORT) {
+        this.logger.debug('千问使用 HTTP 代理');
+      }
+    }
+    return this.agentsCache;
+  }
 
   /**
    * 调用百炼 OpenAI 兼容 Chat Completions 接口（compatible-mode），模型默认 qwen3.5-plus。
-   * 使用 httpAgent/httpsAgent 直连，不走系统代理；含超时与重试。
+   * 配置了 HTTP_PROXY_* 时走代理，否则直连；含超时与重试。
    */
   async forwardGeneration(
     apiKey: string,
@@ -89,6 +125,7 @@ export class AiDashscopeService {
       throw new HttpException('messages 不能为空', HttpStatus.BAD_REQUEST);
     }
 
+    const { httpAgent, httpsAgent } = this.getAgents();
     const client = new OpenAI({
       apiKey,
       baseURL: DASHSCOPE_BASE_URL,
@@ -133,7 +170,7 @@ export class AiDashscopeService {
 
   /**
    * 流式调用百炼 Chat Completions，返回 OpenAI 兼容的 SSE 块迭代器。
-   * 用于 stream: true 时由 controller 写入 Response；直连 + 60s 超时。
+   * 用于 stream: true 时由 controller 写入 Response；配置了代理则走代理，否则直连，60s 超时。
    */
   async *forwardGenerationStream(
     apiKey: string,
@@ -144,6 +181,7 @@ export class AiDashscopeService {
       throw new HttpException('messages 不能为空', HttpStatus.BAD_REQUEST);
     }
 
+    const { httpAgent, httpsAgent } = this.getAgents();
     const client = new OpenAI({
       apiKey,
       baseURL: DASHSCOPE_BASE_URL,

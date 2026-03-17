@@ -46,6 +46,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.AiDashscopeService = void 0;
 const common_1 = require("@nestjs/common");
 const openai_1 = __importDefault(require("openai"));
+const https_proxy_agent_1 = require("https-proxy-agent");
 const http = __importStar(require("http"));
 const https = __importStar(require("https"));
 const DASHSCOPE_BASE_URL = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
@@ -57,11 +58,29 @@ function resolveModel(model) {
     const name = model || DEFAULT_MODEL;
     return MODEL_ALIAS[name] ?? name;
 }
-const httpAgent = new http.Agent({ keepAlive: true });
-const httpsAgent = new https.Agent({
+const directHttpAgent = new http.Agent({ keepAlive: true });
+const directHttpsAgent = new https.Agent({
     keepAlive: true,
     rejectUnauthorized: true,
 });
+function buildAgents() {
+    const host = process.env.HTTP_PROXY_HOST;
+    const port = process.env.HTTP_PROXY_PORT;
+    if (host && port) {
+        const user = process.env.HTTP_PROXY_USERNAME;
+        const pass = process.env.HTTP_PROXY_PASSWORD;
+        let proxyUrl = `http://${host}:${port}`;
+        if (user != null && user !== '') {
+            const encoded = encodeURIComponent(user) +
+                ':' +
+                (pass != null && pass !== '' ? encodeURIComponent(pass) : '');
+            proxyUrl = `http://${encoded}@${host}:${port}`;
+        }
+        const proxyAgent = new https_proxy_agent_1.HttpsProxyAgent(proxyUrl);
+        return { httpAgent: proxyAgent, httpsAgent: proxyAgent };
+    }
+    return { httpAgent: directHttpAgent, httpsAgent: directHttpsAgent };
+}
 function toNumber(value) {
     if (value === undefined || value === null)
         return undefined;
@@ -98,12 +117,23 @@ function toOpenAIBody(body) {
 let AiDashscopeService = AiDashscopeService_1 = class AiDashscopeService {
     constructor() {
         this.logger = new common_1.Logger(AiDashscopeService_1.name);
+        this.agentsCache = null;
+    }
+    getAgents() {
+        if (!this.agentsCache) {
+            this.agentsCache = buildAgents();
+            if (process.env.HTTP_PROXY_HOST && process.env.HTTP_PROXY_PORT) {
+                this.logger.debug('千问使用 HTTP 代理');
+            }
+        }
+        return this.agentsCache;
     }
     async forwardGeneration(apiKey, body) {
         const params = toOpenAIBody(body);
         if (!params.messages?.length) {
             throw new common_1.HttpException('messages 不能为空', common_1.HttpStatus.BAD_REQUEST);
         }
+        const { httpAgent, httpsAgent } = this.getAgents();
         const client = new openai_1.default({
             apiKey,
             baseURL: DASHSCOPE_BASE_URL,
@@ -144,6 +174,7 @@ let AiDashscopeService = AiDashscopeService_1 = class AiDashscopeService {
         if (!params.messages?.length) {
             throw new common_1.HttpException('messages 不能为空', common_1.HttpStatus.BAD_REQUEST);
         }
+        const { httpAgent, httpsAgent } = this.getAgents();
         const client = new openai_1.default({
             apiKey,
             baseURL: DASHSCOPE_BASE_URL,
