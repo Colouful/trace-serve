@@ -11,6 +11,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var AiDashscopeController_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AiDashscopeController = exports.TextGenerationBodyDto = void 0;
 const common_1 = require("@nestjs/common");
@@ -20,9 +21,10 @@ const ai_dashscope_service_1 = require("./ai-dashscope.service");
 class TextGenerationBodyDto {
 }
 exports.TextGenerationBodyDto = TextGenerationBodyDto;
-let AiDashscopeController = class AiDashscopeController {
+let AiDashscopeController = AiDashscopeController_1 = class AiDashscopeController {
     constructor(aiDashscopeService) {
         this.aiDashscopeService = aiDashscopeService;
+        this.logger = new common_1.Logger(AiDashscopeController_1.name);
     }
     async textGeneration(body, res) {
         const apiKey = process.env.DASHSCOPE_API_KEY;
@@ -47,6 +49,7 @@ let AiDashscopeController = class AiDashscopeController {
             }
             catch (err) {
                 const message = err?.message ?? '千问流式请求失败';
+                this.logger.error(`千问流式请求失败: ${message} | code=${err?.code ?? '—'} cause=${err?.cause?.message ?? err?.cause ?? '—'}`);
                 res.write(`data: ${JSON.stringify({ error: { message } })}\n\n`);
             }
             finally {
@@ -68,7 +71,7 @@ __decorate([
     __metadata("design:paramtypes", [TextGenerationBodyDto, Object]),
     __metadata("design:returntype", Promise)
 ], AiDashscopeController.prototype, "textGeneration", null);
-exports.AiDashscopeController = AiDashscopeController = __decorate([
+exports.AiDashscopeController = AiDashscopeController = AiDashscopeController_1 = __decorate([
     (0, swagger_1.ApiTags)('AI千问代理'),
     (0, common_1.Controller)('ai'),
     __metadata("design:paramtypes", [ai_dashscope_service_1.AiDashscopeService])

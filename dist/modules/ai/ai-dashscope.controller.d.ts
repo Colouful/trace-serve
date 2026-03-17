@@ -19,6 +19,7 @@ export declare class TextGenerationBodyDto {
 }
 export declare class AiDashscopeController {
     private readonly aiDashscopeService;
+    private readonly logger;
     constructor(aiDashscopeService: AiDashscopeService);
     textGeneration(body: TextGenerationBodyDto, res: Response): Promise<import("openai/resources/index").ChatCompletion>;
 }

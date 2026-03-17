@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Res, HttpException, HttpStatus } from '@nestjs/common';
+import { Controller, Post, Body, Res, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Response } from 'express';
 import { Public } from '../../common/public.decorator';
@@ -22,6 +22,8 @@ export class TextGenerationBodyDto {
 @ApiTags('AI千问代理')
 @Controller('ai')
 export class AiDashscopeController {
+  private readonly logger = new Logger(AiDashscopeController.name);
+
   constructor(private readonly aiDashscopeService: AiDashscopeService) {}
 
   /**
@@ -64,6 +66,9 @@ export class AiDashscopeController {
         res.write('data: [DONE]\n\n');
       } catch (err: any) {
         const message = err?.message ?? '千问流式请求失败';
+        this.logger.error(
+          `千问流式请求失败: ${message} | code=${err?.code ?? '—'} cause=${err?.cause?.message ?? err?.cause ?? '—'}`,
+        );
         res.write(`data: ${JSON.stringify({ error: { message } })}\n\n`);
       } finally {
         res.end();

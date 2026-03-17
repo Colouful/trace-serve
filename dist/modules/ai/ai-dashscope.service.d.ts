@@ -14,8 +14,6 @@ export interface ChatCompletionParams {
 }
 export declare class AiDashscopeService {
     private readonly logger;
-    private agentsCache;
-    private getAgents;
     forwardGeneration(apiKey: string, body: Record<string, unknown>): Promise<OpenAI.ChatCompletion>;
     forwardGenerationStream(apiKey: string, body: Record<string, unknown>): AsyncIterable<OpenAI.ChatCompletionChunk>;
 }
