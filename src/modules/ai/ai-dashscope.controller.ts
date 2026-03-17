@@ -66,10 +66,13 @@ export class AiDashscopeController {
         res.write('data: [DONE]\n\n');
       } catch (err: any) {
         const message = err?.message ?? '千问流式请求失败';
-        this.logger.error(
-          `千问流式请求失败: ${message} | code=${err?.code ?? '—'} cause=${err?.cause?.message ?? err?.cause ?? '—'}`,
+        const code = err?.code;
+        const cause = err?.cause?.message ?? (typeof err?.cause === 'string' ? err.cause : err?.cause != null ? String(err.cause) : undefined);
+        this.logger.error(`千问流式请求失败: ${message} | code=${code ?? '—'} cause=${cause ?? '—'}`);
+        console.error('[AiDashscope] 千问流式失败', { message, code, cause });
+        res.write(
+          `data: ${JSON.stringify({ error: { message, code, cause } })}\n\n`,
         );
-        res.write(`data: ${JSON.stringify({ error: { message } })}\n\n`);
       } finally {
         res.end();
       }

@@ -107,9 +107,12 @@ export class AiDashscopeService {
       return completion;
     } catch (err: any) {
       const duration = Date.now() - startTime;
+      const nodeCode = err?.code;
+      const nodeCause = err?.cause?.message ?? (typeof err?.cause === 'string' ? err.cause : err?.cause != null ? String(err.cause) : undefined);
       this.logger.error(
-        `千问请求失败 ${duration}ms: ${err?.message} | code=${err?.code ?? '—'} cause=${err?.cause?.message ?? err?.cause ?? '—'}`,
+        `千问请求失败 ${duration}ms: ${err?.message} | code=${nodeCode ?? '—'} cause=${nodeCause ?? '—'}`,
       );
+      console.error('[AiDashscope] 千问请求失败', { message: err?.message, code: nodeCode, cause: nodeCause });
       const status = err?.status ?? err?.response?.status;
       const data = err?.error ?? err?.response?.data;
       const message =
@@ -117,7 +120,13 @@ export class AiDashscopeService {
         '千问服务不可用';
       const code = data?.error?.code ?? data?.code;
       throw new HttpException(
-        { message, code, request_id: data?.request_id },
+        {
+          message,
+          code,
+          request_id: data?.request_id,
+          debug_code: nodeCode,
+          debug_cause: nodeCause,
+        },
         status && status >= 400 ? status : HttpStatus.BAD_GATEWAY,
       );
     }
@@ -161,9 +170,10 @@ export class AiDashscopeService {
       const duration = Date.now() - startTime;
       this.logger.log(`千问流式完成 ${duration}ms | chunks: ${chunkCount}`);
     } catch (err: any) {
-      this.logger.error(
-        `千问流式失败: ${err?.message} | code=${err?.code ?? '—'} cause=${err?.cause?.message ?? err?.cause ?? '—'}`,
-      );
+      const code = err?.code;
+      const cause = err?.cause?.message ?? (typeof err?.cause === 'string' ? err.cause : err?.cause != null ? String(err.cause) : undefined);
+      this.logger.error(`千问流式失败: ${err?.message} | code=${code ?? '—'} cause=${cause ?? '—'}`);
+      console.error('[AiDashscope] 千问流式失败', { message: err?.message, code, cause });
       throw err;
     }
   }
