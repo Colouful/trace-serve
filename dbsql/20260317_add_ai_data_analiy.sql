@@ -7,6 +7,9 @@
 -- 排序规则: utf8mb4_unicode_ci
 -- 引擎: InnoDB
 -- ============================================================================
+-- 规范说明：部分 SQL 审核平台禁止 TEXT/BLOB/JSON 列使用 NOT NULL。
+-- 以下 question、sql_statement 在库层允许 NULL，业务非空由应用层/DTO 校验保证。
+-- ============================================================================
 
 -- ============================================================================
 -- 表1: 查询历史主表 (ai_query_history)
@@ -18,7 +21,7 @@ CREATE TABLE IF NOT EXISTS `ai_query_history` (
   `user_id` VARCHAR(36) NOT NULL COMMENT '用户标识，关联user表',
   `session_id` VARCHAR(36) DEFAULT NULL COMMENT '会话ID，同一对话内多轮共用一个UUID，用于按会话拉取与分组',
   `title` VARCHAR(255) DEFAULT NULL COMMENT '查询历史标题，如"昨日活跃用户查询"',
-  `question` TEXT NOT NULL COMMENT '用户原始问题，用于快速预览',
+  `question` TEXT DEFAULT NULL COMMENT '用户原始问题，用于快速预览（库层可空，写入时业务须保证有值）',
   `sql_preview` TEXT DEFAULT NULL COMMENT 'SQL语句预览（截取前200字符），用于列表展示',
   `result_count` INT DEFAULT 0 COMMENT '查询结果条数',
   `execution_time` INT DEFAULT 0 COMMENT 'SQL执行时间（毫秒）',
@@ -40,7 +43,7 @@ CREATE TABLE IF NOT EXISTS `ai_query_history_detail` (
   `detail_id` VARCHAR(36) NOT NULL COMMENT '详细记录主键，UUID格式',
   `history_id` VARCHAR(36) NOT NULL COMMENT '关联主表的逻辑外键',
   `query_type` VARCHAR(50) NOT NULL DEFAULT 'ai_sql_query' COMMENT '查询动作类型：ai_sql_query=AI生成SQL查询, manual_sql=手动SQL, event_analysis=事件分析, funnel_analysis=漏斗分析',
-  `sql_statement` TEXT NOT NULL COMMENT '完整的SQL查询语句',
+  `sql_statement` TEXT DEFAULT NULL COMMENT '完整的SQL查询语句（库层可空，写入时业务须保证有值）',
   `sql_explanation` TEXT DEFAULT NULL COMMENT 'AI生成的SQL说明',
   `parameters` JSON DEFAULT NULL COMMENT '查询条件参数（JSON格式），存储筛选条件、时间范围等',
   `result_summary` JSON DEFAULT NULL COMMENT '查询结果快照摘要（JSON格式），包含前10条数据、总条数、列信息等',
@@ -118,3 +121,7 @@ CREATE TABLE IF NOT EXISTS `ai_query_history_detail` (
 -- 按会话查询的复合索引（便于 GET /session/:sessionId 按 websiteId + userId + sessionId + 时间 查询）
 -- ALTER TABLE `ai_query_history`
 --   ADD INDEX `idx_website_user_session_created` (`website_id`, `user_id`, `session_id`, `created_at` ASC) COMMENT '按项目+用户+会话+创建时间查询';
+--
+-- 若表已按旧脚本建表且 question/sql_statement 为 NOT NULL，需放宽以通过审核或统一规范：
+-- ALTER TABLE `ai_query_history` MODIFY COLUMN `question` TEXT DEFAULT NULL COMMENT '用户原始问题，用于快速预览（库层可空，写入时业务须保证有值）';
+-- ALTER TABLE `ai_query_history_detail` MODIFY COLUMN `sql_statement` TEXT DEFAULT NULL COMMENT '完整的SQL查询语句（库层可空，写入时业务须保证有值）';

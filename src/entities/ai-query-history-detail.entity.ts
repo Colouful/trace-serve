@@ -19,8 +19,9 @@ export class AiQueryHistoryDetail {
   @Column({ name: 'query_type', type: 'varchar', length: 50, comment: '查询类型' })
   queryType: string;
 
-  @Column({ name: 'sql_statement', type: 'text', comment: 'SQL语句' })
-  sqlStatement: string;
+  /** 与 DDL 一致：TEXT 列库层可空，创建接口由 DTO 保证非空 */
+  @Column({ name: 'sql_statement', type: 'text', nullable: true, comment: 'SQL语句' })
+  sqlStatement: string | null;
 
   @Column({ name: 'sql_explanation', type: 'text', nullable: true, comment: 'SQL说明' })
   sqlExplanation: string;

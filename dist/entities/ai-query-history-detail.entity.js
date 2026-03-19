@@ -28,7 +28,7 @@ __decorate([
     __metadata("design:type", String)
 ], AiQueryHistoryDetail.prototype, "queryType", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ name: 'sql_statement', type: 'text', comment: 'SQL语句' }),
+    (0, typeorm_1.Column)({ name: 'sql_statement', type: 'text', nullable: true, comment: 'SQL语句' }),
     __metadata("design:type", String)
 ], AiQueryHistoryDetail.prototype, "sqlStatement", void 0);
 __decorate([

@@ -4,7 +4,7 @@ export declare class AiQueryHistory {
     userId: string;
     sessionId: string | null;
     title: string;
-    question: string;
+    question: string | null;
     sqlPreview: string;
     resultCount: number;
     executionTime: number;

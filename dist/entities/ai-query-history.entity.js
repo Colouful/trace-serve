@@ -38,7 +38,7 @@ __decorate([
     __metadata("design:type", String)
 ], AiQueryHistory.prototype, "title", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ type: 'text', comment: '用户问题' }),
+    (0, typeorm_1.Column)({ type: 'text', nullable: true, comment: '用户问题' }),
     __metadata("design:type", String)
 ], AiQueryHistory.prototype, "question", void 0);
 __decorate([

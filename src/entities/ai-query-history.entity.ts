@@ -28,8 +28,9 @@ export class AiQueryHistory {
   @Column({ type: 'varchar', length: 255, nullable: true, comment: '查询标题' })
   title: string;
 
-  @Column({ type: 'text', comment: '用户问题' })
-  question: string;
+  /** 与 DDL 一致：TEXT 列库层可空，创建接口由 DTO 保证非空 */
+  @Column({ type: 'text', nullable: true, comment: '用户问题' })
+  question: string | null;
 
   @Column({ name: 'sql_preview', type: 'text', nullable: true, comment: 'SQL预览' })
   sqlPreview: string;
