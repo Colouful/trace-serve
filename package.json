@@ -15,7 +15,8 @@
     "start:dev": "cross-env SPEED_ENV=dev nest start --watch",
     "start:local": "cross-env SPEED_ENV=local nest start --watch",
     "start:pre": "cross-env SPEED_ENV=pre node dist/main.js",
-    "start:prod": "cross-env SPEED_ENV=prod node dist/main.js"
+    "start:prod": "cross-env SPEED_ENV=prod node dist/main.js",
+    "test:telemetry:curl": "bash scripts/curl-test-telemetry-ai-dev.sh"
   },
   "dependencies": {
     "@nestjs/cache-manager": "^2.2.1",

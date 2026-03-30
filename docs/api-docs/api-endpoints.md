@@ -67,6 +67,12 @@
 | POST | `/api/send` | 数据上报接口 |
 | GET | `/api/heartbeat` | 心跳检测 |
 
+### AI 开发可观测（IDE / 插件 / CLI）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | `/api/telemetry/ai-dev/events` | AI 开发可观测事件 **批量**上报（JWT 豁免，无需登录）。入参为 `events` 数组。详见 [telemetry-ai-dev-ingest.md](./telemetry-ai-dev-ingest.md) |
+
 ---
 
 ## 7. 脚本

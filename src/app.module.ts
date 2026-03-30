@@ -30,6 +30,7 @@ import { ScriptsModule } from './modules/scripts/scripts.module';
 import { PermissionsModule } from './common/services/permissions.module';
 import { TrackingModule } from './modules/tracking/tracking.module';
 import { AiModule } from './modules/ai/ai.module';
+import { TelemetryAiDevModule } from './modules/telemetry-ai-dev/telemetry-ai-dev.module';
 
 const envFilePath = [];
 export const SPEED_ENV = process.env.SPEED_ENV || 'dev';
@@ -95,6 +96,7 @@ if (SPEED_ENV === 'prod') {
     PermissionsModule,
     TrackingModule,
     AiModule,
+    TelemetryAiDevModule,
   ],
   controllers: [AppController],
   providers: [
