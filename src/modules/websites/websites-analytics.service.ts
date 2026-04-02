@@ -413,6 +413,93 @@ export class WebsitesAnalyticsService {
     // 判断字段是否来自 session 表
     const isSessionColumn = SESSION_COLUMNS.includes(column);
 
+    // 浏览路径：按 url_path 聚合；pageTitle 取时间范围内该路径下 created_at 最新一条的 page_title（不用 MAX 字符串排序）
+    if (column === 'urlPath') {
+      let pathSearchCondition = '';
+      // 占位顺序：子查询 BETWEEN → 外层 website_id → 外层 BETWEEN → 可选 search
+      const pathParams: any[] = [
+        startDate,
+        endDate,
+        websiteId,
+        startDate,
+        endDate,
+      ];
+      if (search) {
+        pathSearchCondition = `AND (we.url_path LIKE ? OR IFNULL(we.page_title, '') LIKE ?)`;
+        const q = `%${search}%`;
+        pathParams.push(q, q);
+      }
+      const pathQuery = `
+        SELECT we.url_path as value,
+               (
+                 SELECT we2.page_title
+                 FROM website_event we2
+                 WHERE we2.website_id = we.website_id
+                   AND we2.url_path = we.url_path
+                   AND we2.created_at BETWEEN ? AND ?
+                 ORDER BY we2.created_at DESC
+                 LIMIT 1
+               ) as pageTitle,
+               COUNT(*) as count
+        FROM website_event we
+        WHERE we.website_id = ?
+          AND we.created_at BETWEEN ? AND ?
+          ${pathSearchCondition}
+        GROUP BY we.website_id, we.url_path
+        ORDER BY count DESC
+        LIMIT 10
+      `;
+      const pathResults = await this.dataSource.query(pathQuery, pathParams);
+      return pathResults.map((r: any) => ({
+        value: r.value,
+        count: Number(r.count),
+        pageTitle: r.pageTitle || null,
+      }));
+    }
+
+    // URL 查询串：按 url_query 聚合；pageTitle 取时间范围内该查询串下 created_at 最新一条的 page_title
+    if (column === 'urlQuery') {
+      let querySearchCondition = '';
+      const queryParams: any[] = [
+        startDate,
+        endDate,
+        websiteId,
+        startDate,
+        endDate,
+      ];
+      if (search) {
+        querySearchCondition = `AND (we.url_query LIKE ? OR IFNULL(we.page_title, '') LIKE ?)`;
+        const q = `%${search}%`;
+        queryParams.push(q, q);
+      }
+      const urlQuerySql = `
+        SELECT we.url_query as value,
+               (
+                 SELECT we2.page_title
+                 FROM website_event we2
+                 WHERE we2.website_id = we.website_id
+                   AND we2.url_query <=> we.url_query
+                   AND we2.created_at BETWEEN ? AND ?
+                 ORDER BY we2.created_at DESC
+                 LIMIT 1
+               ) as pageTitle,
+               COUNT(*) as count
+        FROM website_event we
+        WHERE we.website_id = ?
+          AND we.created_at BETWEEN ? AND ?
+          ${querySearchCondition}
+        GROUP BY we.website_id, we.url_query
+        ORDER BY count DESC
+        LIMIT 10
+      `;
+      const urlQueryResults = await this.dataSource.query(urlQuerySql, queryParams);
+      return urlQueryResults.map((r: any) => ({
+        value: r.value,
+        count: Number(r.count),
+        pageTitle: r.pageTitle || null,
+      }));
+    }
+
     // 将实体属性名映射到数据库列名
     const columnMap: Record<string, string> = {
       referrerDomain: 'referrer_domain',

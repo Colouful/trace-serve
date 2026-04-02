@@ -329,6 +329,88 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             'region',
         ];
         const isSessionColumn = SESSION_COLUMNS.includes(column);
+        if (column === 'urlPath') {
+            let pathSearchCondition = '';
+            const pathParams = [
+                startDate,
+                endDate,
+                websiteId,
+                startDate,
+                endDate,
+            ];
+            if (search) {
+                pathSearchCondition = `AND (we.url_path LIKE ? OR IFNULL(we.page_title, '') LIKE ?)`;
+                const q = `%${search}%`;
+                pathParams.push(q, q);
+            }
+            const pathQuery = `
+        SELECT we.url_path as value,
+               (
+                 SELECT we2.page_title
+                 FROM website_event we2
+                 WHERE we2.website_id = we.website_id
+                   AND we2.url_path = we.url_path
+                   AND we2.created_at BETWEEN ? AND ?
+                 ORDER BY we2.created_at DESC
+                 LIMIT 1
+               ) as pageTitle,
+               COUNT(*) as count
+        FROM website_event we
+        WHERE we.website_id = ?
+          AND we.created_at BETWEEN ? AND ?
+          ${pathSearchCondition}
+        GROUP BY we.website_id, we.url_path
+        ORDER BY count DESC
+        LIMIT 10
+      `;
+            const pathResults = await this.dataSource.query(pathQuery, pathParams);
+            return pathResults.map((r) => ({
+                value: r.value,
+                count: Number(r.count),
+                pageTitle: r.pageTitle || null,
+            }));
+        }
+        if (column === 'urlQuery') {
+            let querySearchCondition = '';
+            const queryParams = [
+                startDate,
+                endDate,
+                websiteId,
+                startDate,
+                endDate,
+            ];
+            if (search) {
+                querySearchCondition = `AND (we.url_query LIKE ? OR IFNULL(we.page_title, '') LIKE ?)`;
+                const q = `%${search}%`;
+                queryParams.push(q, q);
+            }
+            const urlQuerySql = `
+        SELECT we.url_query as value,
+               (
+                 SELECT we2.page_title
+                 FROM website_event we2
+                 WHERE we2.website_id = we.website_id
+                   AND we2.url_query <=> we.url_query
+                   AND we2.created_at BETWEEN ? AND ?
+                 ORDER BY we2.created_at DESC
+                 LIMIT 1
+               ) as pageTitle,
+               COUNT(*) as count
+        FROM website_event we
+        WHERE we.website_id = ?
+          AND we.created_at BETWEEN ? AND ?
+          ${querySearchCondition}
+        GROUP BY we.website_id, we.url_query
+        ORDER BY count DESC
+        LIMIT 10
+      `;
+            const urlQueryResults = await this.dataSource.query(urlQuerySql, queryParams);
+            return urlQueryResults.map((r) => ({
+                value: r.value,
+                count: Number(r.count),
+                pageTitle: r.pageTitle || null,
+            }));
+        }
         const columnMap = {
             referrerDomain: 'referrer_domain',
             urlPath: 'url_path',
