@@ -158,6 +158,20 @@
 
 **常用 Query 参数：** 列表类支持 `page`、`pageSize`、`search`；统计类常用 `startAt`、`endAt`、`unit`、`timezone`；metrics 还支持 `type`（必填）、`limit`、`offset`、`path`、`referrer`、`title`、`country`、`browser`、`os`、`device` 等。详见 Swagger。
 
+### Web Watch 公开数据（免登录）
+
+线上 **web-watch** 与本仓库同步部署时，对外提供与上表 **`stats` / `events` / `sessions` 列表** 等价的数据能力，**无需 JWT**，路径为：
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/public/web-watch/:websiteId` | Query **`data`** 必填，取值：`stats`、`events`、`sessions`，分别对应 `/api/websites/:websiteId/stats`、`/events`、`/sessions` 的数据逻辑。其余参数与同能力原接口一致（如 `startAt`、`endAt`、`page`、`pageSize`、`search`、`eventType`、`user_name`、`tenant_name` 等）；`unit`、`timezone` 可带，列表类接口行为与原接口一致。 |
+
+**示例：** `{BASE_URL}/api/public/web-watch/{websiteId}?data=events&startAt=...&endAt=...`
+
+**响应：** 经全局拦截器包装为 `{ code, message, data }`；`events` / `sessions` 返回体内部仍包含列表字段 `data`（数组），解析时注意嵌套。
+
+**安全说明：** 持有 `websiteId` 即可拉取统计，生产环境建议配合网关 ACL、固定密钥或内网访问策略。
+
 ---
 
 ## 12. 分段管理
