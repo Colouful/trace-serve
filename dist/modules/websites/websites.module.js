@@ -10,6 +10,7 @@ exports.WebsitesModule = void 0;
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const websites_controller_1 = require("./websites.controller");
+const web_watch_public_controller_1 = require("./web-watch-public.controller");
 const websites_service_1 = require("./websites.service");
 const websites_stats_service_1 = require("./websites-stats.service");
 const websites_analytics_service_1 = require("./websites-analytics.service");
@@ -50,7 +51,7 @@ exports.WebsitesModule = WebsitesModule = __decorate([
             (0, common_1.forwardRef)(() => permissions_module_1.PermissionsModule),
             redis_cache_module_1.RedisCacheModule,
         ],
-        controllers: [websites_controller_1.WebsitesController],
+        controllers: [websites_controller_1.WebsitesController, web_watch_public_controller_1.WebWatchPublicController],
         providers: [websites_service_1.WebsitesService, websites_stats_service_1.WebsitesStatsService, websites_analytics_service_1.WebsitesAnalyticsService],
         exports: [websites_service_1.WebsitesService, websites_stats_service_1.WebsitesStatsService, websites_analytics_service_1.WebsitesAnalyticsService],
     })

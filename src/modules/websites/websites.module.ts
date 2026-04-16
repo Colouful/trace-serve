@@ -1,6 +1,7 @@
 import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { WebsitesController } from './websites.controller';
+import { WebWatchPublicController } from './web-watch-public.controller';
 import { WebsitesService } from './websites.service';
 import { WebsitesStatsService } from './websites-stats.service';
 import { WebsitesAnalyticsService } from './websites-analytics.service';
@@ -38,7 +39,7 @@ import { RedisCacheModule } from '../../redis/redis-cache.module';
     forwardRef(() => PermissionsModule),
     RedisCacheModule,
   ],
-  controllers: [WebsitesController],
+  controllers: [WebsitesController, WebWatchPublicController],
   providers: [WebsitesService, WebsitesStatsService, WebsitesAnalyticsService],
   exports: [WebsitesService, WebsitesStatsService, WebsitesAnalyticsService],
 })
