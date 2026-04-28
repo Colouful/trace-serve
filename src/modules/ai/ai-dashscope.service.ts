@@ -91,7 +91,7 @@ function createProxyFetch(httpsAgent: https.Agent): (input: RequestInfo | URL, i
           if (typeof v === 'string') resHeaders.set(k, v);
           else if (Array.isArray(v)) resHeaders.set(k, v.join(', '));
         }
-        const bodyStream = Readable.toWeb(res) as ReadableStream<Uint8Array>;
+        const bodyStream = Readable.toWeb(res) as unknown as ReadableStream<Uint8Array>;
         resolve(new Response(bodyStream, {
           status: res.statusCode ?? 0,
           statusText: res.statusMessage ?? '',
@@ -112,7 +112,7 @@ function createProxyFetch(httpsAgent: https.Agent): (input: RequestInfo | URL, i
           req.write(body);
           req.end();
         } else if (body instanceof ReadableStream) {
-          const nodeStream = Readable.fromWeb(body as ReadableStream<Uint8Array>);
+          const nodeStream = Readable.fromWeb(body as unknown as Parameters<typeof Readable.fromWeb>[0]);
           nodeStream.pipe(req);
         } else {
           req.end();

@@ -42,3 +42,4 @@ pids
 
 # Security audit documents
 /security-audit
+.omx/
