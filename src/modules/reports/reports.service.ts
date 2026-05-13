@@ -68,7 +68,7 @@ export class ReportsService {
   ) {
     const segmentIds = [filters?.segment, filters?.cohort].filter(Boolean);
     if (!segmentIds.length) {
-      return filters || {};
+      return this.normalizeFilterAliases(filters || {});
     }
 
     let mergedFilters: Record<string, any> = {};
@@ -78,11 +78,217 @@ export class ReportsService {
         where: { id: segmentId, websiteId },
       });
       if (segment) {
-        mergedFilters = { ...mergedFilters, ...this.buildSegmentFilters(segment) };
+        mergedFilters = {
+          ...mergedFilters,
+          ...this.buildSegmentFilters(segment),
+        };
       }
     }
 
-    return { ...mergedFilters, ...(filters || {}) };
+    return this.normalizeFilterAliases({
+      ...mergedFilters,
+      ...(filters || {}),
+    });
+  }
+
+  private normalizeFilterAliases(filters: Record<string, any> = {}) {
+    const normalized = { ...(filters || {}) };
+
+    if (normalized.source !== undefined && normalized.referrer === undefined) {
+      normalized.referrer = normalized.source;
+    }
+    if (
+      normalized.userName !== undefined &&
+      normalized.user_name === undefined
+    ) {
+      normalized.user_name = normalized.userName;
+    }
+    if (
+      normalized.tenantName !== undefined &&
+      normalized.tenant_name === undefined
+    ) {
+      normalized.tenant_name = normalized.tenantName;
+    }
+
+    return normalized;
+  }
+
+  private parseFilterValue(value: any, defaultOperator = 'eq') {
+    if (typeof value !== 'string') {
+      return { operator: defaultOperator, value };
+    }
+
+    const operatorValues = ['eq', 'neq', 'c', 'dnc', 'gt', 'lt', 'gte', 'lte'];
+    const regex = new RegExp(`^(${operatorValues.join('|')})\\.(.*)$`);
+    const match = value.match(regex);
+
+    if (!match) {
+      return { operator: defaultOperator, value };
+    }
+
+    return { operator: match[1], value: match[2] };
+  }
+
+  private addSqlFilterCondition(
+    conditions: string[],
+    params: any[],
+    column: string,
+    rawValue: any,
+    defaultOperator = 'eq',
+  ) {
+    if (rawValue === undefined || rawValue === null || rawValue === '') {
+      return;
+    }
+
+    const { operator, value } = this.parseFilterValue(
+      rawValue,
+      defaultOperator,
+    );
+    if (value === undefined || value === null || value === '') {
+      return;
+    }
+
+    switch (operator) {
+      case 'c':
+        conditions.push(`${column} LIKE ?`);
+        params.push(`%${value}%`);
+        break;
+      case 'dnc':
+        conditions.push(`${column} NOT LIKE ?`);
+        params.push(`%${value}%`);
+        break;
+      case 'neq':
+        conditions.push(`${column} != ?`);
+        params.push(value);
+        break;
+      case 'gt':
+        conditions.push(`${column} > ?`);
+        params.push(value);
+        break;
+      case 'lt':
+        conditions.push(`${column} < ?`);
+        params.push(value);
+        break;
+      case 'gte':
+        conditions.push(`${column} >= ?`);
+        params.push(value);
+        break;
+      case 'lte':
+        conditions.push(`${column} <= ?`);
+        params.push(value);
+        break;
+      default:
+        conditions.push(`${column} = ?`);
+        params.push(value);
+    }
+  }
+
+  private hasReportSessionFilters(filters: Record<string, any> = {}) {
+    return [
+      'country',
+      'browser',
+      'os',
+      'device',
+      'region',
+      'city',
+      'language',
+    ].some(
+      (key) =>
+        filters[key] !== undefined &&
+        filters[key] !== null &&
+        filters[key] !== '',
+    );
+  }
+
+  private buildReportFilterConditions(
+    filters: Record<string, any> = {},
+    tableAlias: string,
+    sessionAlias = 'session',
+  ): { conditions: string; params: any[] } {
+    const normalizedFilters = this.normalizeFilterAliases(filters);
+    const conditions: string[] = [];
+    const params: any[] = [];
+
+    this.addSqlFilterCondition(
+      conditions,
+      params,
+      `${tableAlias}.url_path`,
+      normalizedFilters.path,
+      'c',
+    );
+    this.addSqlFilterCondition(
+      conditions,
+      params,
+      `${tableAlias}.referrer_domain`,
+      normalizedFilters.referrer,
+      'c',
+    );
+    this.addSqlFilterCondition(
+      conditions,
+      params,
+      `${tableAlias}.page_title`,
+      normalizedFilters.title,
+      'c',
+    );
+    this.addSqlFilterCondition(
+      conditions,
+      params,
+      `${sessionAlias}.country`,
+      normalizedFilters.country,
+    );
+    this.addSqlFilterCondition(
+      conditions,
+      params,
+      `${sessionAlias}.browser`,
+      normalizedFilters.browser,
+    );
+    this.addSqlFilterCondition(
+      conditions,
+      params,
+      `${sessionAlias}.os`,
+      normalizedFilters.os,
+    );
+    this.addSqlFilterCondition(
+      conditions,
+      params,
+      `${sessionAlias}.device`,
+      normalizedFilters.device,
+    );
+    this.addSqlFilterCondition(
+      conditions,
+      params,
+      `${sessionAlias}.region`,
+      normalizedFilters.region,
+    );
+    this.addSqlFilterCondition(
+      conditions,
+      params,
+      `${sessionAlias}.city`,
+      normalizedFilters.city,
+    );
+    this.addSqlFilterCondition(
+      conditions,
+      params,
+      `${sessionAlias}.language`,
+      normalizedFilters.language,
+    );
+    this.addSqlFilterCondition(
+      conditions,
+      params,
+      `(SELECT sd.string_value FROM session_data sd WHERE sd.session_id = ${tableAlias}.session_id AND sd.website_id = ${tableAlias}.website_id AND sd.data_key = 'userName' LIMIT 1)`,
+      normalizedFilters.user_name,
+    );
+    this.addSqlFilterCondition(
+      conditions,
+      params,
+      `(SELECT sd.string_value FROM session_data sd WHERE sd.session_id = ${tableAlias}.session_id AND sd.website_id = ${tableAlias}.website_id AND sd.data_key = 'tenantName' LIMIT 1)`,
+      normalizedFilters.tenant_name,
+    );
+
+    return {
+      conditions: conditions.length ? ` AND ${conditions.join(' AND ')}` : '',
+      params,
+    };
   }
 
   async findAll(
@@ -201,9 +407,9 @@ export class ReportsService {
     ];
 
     // 判断是否需要 join session
-    const needJoinSession = fields.some((name: string) =>
-      SESSION_COLUMNS.includes(name),
-    );
+    const needJoinSession =
+      fields.some((name: string) => SESSION_COLUMNS.includes(name)) ||
+      this.hasReportSessionFilters(resolvedFilters);
 
     // 构建字段选择
     const parseFields = (fields: string[]) => {
@@ -220,56 +426,8 @@ export class ReportsService {
     };
 
     // 构建过滤条件
-    let filterConditions = '';
-    const filterParams: any[] = [];
-
-    if (resolvedFilters.path) {
-      // 兼容 umami 风格的操作符前缀（如 eq.）
-      let pathValue = resolvedFilters.path;
-      let pathOperator = 'LIKE';
-      if (typeof pathValue === 'string' && pathValue.startsWith('eq.')) {
-        pathValue = pathValue.substring(3);
-        pathOperator = '=';
-      } else {
-        pathValue = `%${pathValue}%`;
-      }
-      filterConditions += ` AND website_event.url_path ${pathOperator} ?`;
-      filterParams.push(pathValue);
-    }
-    if (resolvedFilters.referrer) {
-      filterConditions += ' AND website_event.referrer_domain LIKE ?';
-      filterParams.push(`%${resolvedFilters.referrer}%`);
-    }
-    if (resolvedFilters.title) {
-      filterConditions += ' AND website_event.page_title LIKE ?';
-      filterParams.push(`%${resolvedFilters.title}%`);
-    }
-    if (resolvedFilters.country && needJoinSession) {
-      filterConditions += ' AND session.country = ?';
-      filterParams.push(resolvedFilters.country);
-    }
-    if (resolvedFilters.browser && needJoinSession) {
-      filterConditions += ' AND session.browser = ?';
-      filterParams.push(resolvedFilters.browser);
-    }
-    if (resolvedFilters.os && needJoinSession) {
-      filterConditions += ' AND session.os = ?';
-      filterParams.push(resolvedFilters.os);
-    }
-    if (resolvedFilters.device && needJoinSession) {
-      filterConditions += ' AND session.device = ?';
-      filterParams.push(resolvedFilters.device);
-    }
-    if (resolvedFilters.user_name) {
-      filterConditions +=
-        " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'userName' LIMIT 1) = ?";
-      filterParams.push(resolvedFilters.user_name);
-    }
-    if (resolvedFilters.tenant_name) {
-      filterConditions +=
-        " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'tenantName' LIMIT 1) = ?";
-      filterParams.push(resolvedFilters.tenant_name);
-    }
+    const { conditions: filterConditions, params: filterParams } =
+      this.buildReportFilterConditions(resolvedFilters, 'website_event');
 
     // 构建 JOIN session 子句
     const joinSessionClause = needJoinSession
@@ -348,63 +506,11 @@ export class ReportsService {
     const resolvedFilters = await this.resolveFilters(websiteId, filters);
 
     // 构建过滤条件（使用 e1 作为表别名，因为子查询中使用的是 e1）
-    let filterConditions = '';
-    const filterParams: any[] = [];
-
-    if (resolvedFilters.path) {
-      // 处理 eq. 前缀，支持精确匹配
-      let pathValue = resolvedFilters.path;
-      let pathOperator = 'LIKE';
-      if (pathValue.startsWith('eq.')) {
-        pathValue = pathValue.substring(3);
-        pathOperator = '=';
-      } else {
-        pathValue = `%${pathValue}%`;
-      }
-      filterConditions += ` AND e1.url_path ${pathOperator} ?`;
-      filterParams.push(pathValue);
-    }
-    if (resolvedFilters.referrer) {
-      filterConditions += ' AND e1.referrer_domain LIKE ?';
-      filterParams.push(`%${resolvedFilters.referrer}%`);
-    }
-    if (resolvedFilters.title) {
-      filterConditions += ' AND e1.page_title LIKE ?';
-      filterParams.push(`%${resolvedFilters.title}%`);
-    }
-    if (resolvedFilters.country) {
-      filterConditions += ' AND session.country = ?';
-      filterParams.push(resolvedFilters.country);
-    }
-    if (resolvedFilters.browser) {
-      filterConditions += ' AND session.browser = ?';
-      filterParams.push(resolvedFilters.browser);
-    }
-    if (resolvedFilters.os) {
-      filterConditions += ' AND session.os = ?';
-      filterParams.push(resolvedFilters.os);
-    }
-    if (resolvedFilters.device) {
-      filterConditions += ' AND session.device = ?';
-      filterParams.push(resolvedFilters.device);
-    }
-    if (resolvedFilters.user_name) {
-      filterConditions +=
-        " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = e1.session_id AND sd.website_id = e1.website_id AND sd.data_key = 'userName' LIMIT 1) = ?";
-      filterParams.push(resolvedFilters.user_name);
-    }
-    if (resolvedFilters.tenant_name) {
-      filterConditions +=
-        " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = e1.session_id AND sd.website_id = e1.website_id AND sd.data_key = 'tenantName' LIMIT 1) = ?";
-      filterParams.push(resolvedFilters.tenant_name);
-    }
+    const { conditions: filterConditions, params: filterParams } =
+      this.buildReportFilterConditions(resolvedFilters, 'e1');
 
     // 是否需要 join session
-    const needJoinSession =
-      resolvedFilters.country ||
-      resolvedFilters.browser ||
-      resolvedFilters.os ||
-      resolvedFilters.device;
+    const needJoinSession = this.hasReportSessionFilters(resolvedFilters);
     const joinSessionClause = needJoinSession
       ? 'LEFT JOIN session ON session.session_id = e1.session_id AND session.website_id = e1.website_id'
       : '';
@@ -596,61 +702,8 @@ export class ReportsService {
       return [];
     }
 
-    // 构建过滤条件和参数数组的函数
-    const buildFilterConditions = (
-      tableAlias: string,
-    ): { conditions: string; params: any[] } => {
-      let conditions = '';
-      const params: any[] = [];
-
-      if (resolvedFilters.path) {
-        conditions += ` AND ${tableAlias}.url_path LIKE ?`;
-        params.push(`%${resolvedFilters.path}%`);
-      }
-      if (resolvedFilters.referrer) {
-        conditions += ` AND ${tableAlias}.referrer_domain LIKE ?`;
-        params.push(`%${resolvedFilters.referrer}%`);
-      }
-      if (resolvedFilters.title) {
-        conditions += ` AND ${tableAlias}.page_title LIKE ?`;
-        params.push(`%${resolvedFilters.title}%`);
-      }
-      if (resolvedFilters.country) {
-        conditions += ' AND session.country = ?';
-        params.push(resolvedFilters.country);
-      }
-      if (resolvedFilters.browser) {
-        conditions += ' AND session.browser = ?';
-        params.push(resolvedFilters.browser);
-      }
-      if (resolvedFilters.os) {
-        conditions += ' AND session.os = ?';
-        params.push(resolvedFilters.os);
-      }
-      if (resolvedFilters.device) {
-        conditions += ' AND session.device = ?';
-        params.push(resolvedFilters.device);
-      }
-      if (resolvedFilters.user_name) {
-        conditions +=
-          ` AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = ${tableAlias}.session_id AND sd.website_id = ${tableAlias}.website_id AND sd.data_key = 'userName' LIMIT 1) = ?`;
-        params.push(resolvedFilters.user_name);
-      }
-      if (resolvedFilters.tenant_name) {
-        conditions +=
-          ` AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = ${tableAlias}.session_id AND sd.website_id = ${tableAlias}.website_id AND sd.data_key = 'tenantName' LIMIT 1) = ?`;
-        params.push(resolvedFilters.tenant_name);
-      }
-
-      return { conditions, params };
-    };
-
     // 是否需要 join session
-    const needJoinSession =
-      resolvedFilters.country ||
-      resolvedFilters.browser ||
-      resolvedFilters.os ||
-      resolvedFilters.device;
+    const needJoinSession = this.hasReportSessionFilters(resolvedFilters);
     const joinSessionClause = needJoinSession
       ? 'LEFT JOIN session ON session.session_id = event.session_id AND session.website_id = event.website_id'
       : '';
@@ -681,7 +734,7 @@ export class ReportsService {
       if (levelNumber === 1) {
         // 第一步：查询所有匹配第一步的 session
         const { conditions: filterConditions, params: filterParams } =
-          buildFilterConditions('event');
+          this.buildReportFilterConditions(resolvedFilters, 'event');
         const query = `
           SELECT COUNT(DISTINCT event.session_id) as count
           FROM website_event event
@@ -725,7 +778,7 @@ export class ReportsService {
         // 对于后续步骤，需要查询在前一步的 session 中，在时间窗口内完成当前步骤的 session
         // 使用子查询来查找前一步的 session，然后 JOIN 当前步骤的事件
         const { conditions: filterConditionsE1, params: filterParamsE1 } =
-          buildFilterConditions('e1');
+          this.buildReportFilterConditions(resolvedFilters, 'e1');
         const query = `
           SELECT COUNT(DISTINCT e2.session_id) as count
           FROM (
@@ -820,54 +873,11 @@ export class ReportsService {
     };
 
     // 构建过滤条件和参数数组
-    let filterConditions = '';
-    const filterParams: any[] = [];
-
-    if (resolvedFilters.path) {
-      filterConditions += ' AND website_event.url_path LIKE ?';
-      filterParams.push(`%${resolvedFilters.path}%`);
-    }
-    if (resolvedFilters.referrer) {
-      filterConditions += ' AND website_event.referrer_domain LIKE ?';
-      filterParams.push(`%${resolvedFilters.referrer}%`);
-    }
-    if (resolvedFilters.title) {
-      filterConditions += ' AND website_event.page_title LIKE ?';
-      filterParams.push(`%${resolvedFilters.title}%`);
-    }
-    if (resolvedFilters.country) {
-      filterConditions += ' AND session.country = ?';
-      filterParams.push(resolvedFilters.country);
-    }
-    if (resolvedFilters.browser) {
-      filterConditions += ' AND session.browser = ?';
-      filterParams.push(resolvedFilters.browser);
-    }
-    if (resolvedFilters.os) {
-      filterConditions += ' AND session.os = ?';
-      filterParams.push(resolvedFilters.os);
-    }
-    if (resolvedFilters.device) {
-      filterConditions += ' AND session.device = ?';
-      filterParams.push(resolvedFilters.device);
-    }
-    if (resolvedFilters.user_name) {
-      filterConditions +=
-        " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'userName' LIMIT 1) = ?";
-      filterParams.push(resolvedFilters.user_name);
-    }
-    if (resolvedFilters.tenant_name) {
-      filterConditions +=
-        " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'tenantName' LIMIT 1) = ?";
-      filterParams.push(resolvedFilters.tenant_name);
-    }
+    const { conditions: filterConditions, params: filterParams } =
+      this.buildReportFilterConditions(resolvedFilters, 'website_event');
 
     // 是否需要 join session（如果有 session 相关的过滤条件）
-    const needJoinSession =
-      resolvedFilters.country ||
-      resolvedFilters.browser ||
-      resolvedFilters.os ||
-      resolvedFilters.device;
+    const needJoinSession = this.hasReportSessionFilters(resolvedFilters);
     const joinSessionClause = needJoinSession
       ? 'LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
       : '';
@@ -976,7 +986,8 @@ export class ReportsService {
     ];
 
     const matchedUsers =
-      (await this.dataSource.query(matchedUsersQuery, matchedUsersParams)) || [];
+      (await this.dataSource.query(matchedUsersQuery, matchedUsersParams)) ||
+      [];
 
     // 查询全部用户基础信息（distinct session）
     const totalUsersQuery = `
@@ -1075,54 +1086,11 @@ export class ReportsService {
     const result: Record<string, any[]> = {};
 
     // 构建过滤条件
-    let filterConditions = '';
-    const filterParams: any[] = [];
-
-    if (resolvedFilters.path) {
-      filterConditions += ' AND website_event.url_path LIKE ?';
-      filterParams.push(`%${resolvedFilters.path}%`);
-    }
-    if (resolvedFilters.referrer) {
-      filterConditions += ' AND website_event.referrer_domain LIKE ?';
-      filterParams.push(`%${resolvedFilters.referrer}%`);
-    }
-    if (resolvedFilters.title) {
-      filterConditions += ' AND website_event.page_title LIKE ?';
-      filterParams.push(`%${resolvedFilters.title}%`);
-    }
-    if (resolvedFilters.country) {
-      filterConditions += ' AND session.country = ?';
-      filterParams.push(resolvedFilters.country);
-    }
-    if (resolvedFilters.browser) {
-      filterConditions += ' AND session.browser = ?';
-      filterParams.push(resolvedFilters.browser);
-    }
-    if (resolvedFilters.os) {
-      filterConditions += ' AND session.os = ?';
-      filterParams.push(resolvedFilters.os);
-    }
-    if (resolvedFilters.device) {
-      filterConditions += ' AND session.device = ?';
-      filterParams.push(resolvedFilters.device);
-    }
-    if (resolvedFilters.user_name) {
-      filterConditions +=
-        " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'userName' LIMIT 1) = ?";
-      filterParams.push(resolvedFilters.user_name);
-    }
-    if (resolvedFilters.tenant_name) {
-      filterConditions +=
-        " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'tenantName' LIMIT 1) = ?";
-      filterParams.push(resolvedFilters.tenant_name);
-    }
+    const { conditions: filterConditions, params: filterParams } =
+      this.buildReportFilterConditions(resolvedFilters, 'website_event');
 
     // 是否需要 join session
-    const needJoinSession =
-      resolvedFilters.country ||
-      resolvedFilters.browser ||
-      resolvedFilters.os ||
-      resolvedFilters.device;
+    const needJoinSession = this.hasReportSessionFilters(resolvedFilters);
     const joinSessionClause = needJoinSession
       ? 'LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
       : '';
@@ -1193,54 +1161,11 @@ export class ReportsService {
     }
 
     // 构建过滤条件
-    let filterConditions = '';
-    const filterParams: any[] = [];
-
-    if (resolvedFilters.path) {
-      filterConditions += ' AND website_event.url_path LIKE ?';
-      filterParams.push(`%${resolvedFilters.path}%`);
-    }
-    if (resolvedFilters.referrer) {
-      filterConditions += ' AND website_event.referrer_domain LIKE ?';
-      filterParams.push(`%${resolvedFilters.referrer}%`);
-    }
-    if (resolvedFilters.title) {
-      filterConditions += ' AND website_event.page_title LIKE ?';
-      filterParams.push(`%${resolvedFilters.title}%`);
-    }
-    if (resolvedFilters.country) {
-      filterConditions += ' AND session.country = ?';
-      filterParams.push(resolvedFilters.country);
-    }
-    if (resolvedFilters.browser) {
-      filterConditions += ' AND session.browser = ?';
-      filterParams.push(resolvedFilters.browser);
-    }
-    if (resolvedFilters.os) {
-      filterConditions += ' AND session.os = ?';
-      filterParams.push(resolvedFilters.os);
-    }
-    if (resolvedFilters.device) {
-      filterConditions += ' AND session.device = ?';
-      filterParams.push(resolvedFilters.device);
-    }
-    if (resolvedFilters.user_name) {
-      filterConditions +=
-        " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'userName' LIMIT 1) = ?";
-      filterParams.push(resolvedFilters.user_name);
-    }
-    if (resolvedFilters.tenant_name) {
-      filterConditions +=
-        " AND (SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'tenantName' LIMIT 1) = ?";
-      filterParams.push(resolvedFilters.tenant_name);
-    }
+    const { conditions: filterConditions, params: filterParams } =
+      this.buildReportFilterConditions(resolvedFilters, 'website_event');
 
     // 是否需要 join session
-    const needJoinSession =
-      resolvedFilters.country ||
-      resolvedFilters.browser ||
-      resolvedFilters.os ||
-      resolvedFilters.device;
+    const needJoinSession = this.hasReportSessionFilters(resolvedFilters);
     const joinSessionClause = needJoinSession
       ? 'LEFT JOIN session ON session.session_id = website_event.session_id AND session.website_id = website_event.website_id'
       : '';

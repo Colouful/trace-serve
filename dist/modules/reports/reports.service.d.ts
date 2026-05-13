@@ -18,6 +18,11 @@ export declare class ReportsService {
     constructor(reportRepository: Repository<Report>, websiteEventRepository: Repository<WebsiteEvent>, sessionRepository: Repository<Session>, segmentRepository: Repository<Segment>, dataSource: DataSource);
     private buildSegmentFilters;
     private resolveFilters;
+    private normalizeFilterAliases;
+    private parseFilterValue;
+    private addSqlFilterCondition;
+    private hasReportSessionFilters;
+    private buildReportFilterConditions;
     findAll(websiteId: string, type?: string, page?: number, pageSize?: number, search?: string): Promise<{
         data: Report[];
         count: number;

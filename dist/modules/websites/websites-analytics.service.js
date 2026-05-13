@@ -32,6 +32,19 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
     }
     normalizeFilters(raw = {}) {
         const filters = {};
+        const normalizedRaw = { ...(raw || {}) };
+        if (normalizedRaw.source !== undefined &&
+            normalizedRaw.referrer === undefined) {
+            normalizedRaw.referrer = normalizedRaw.source;
+        }
+        if (normalizedRaw.userName !== undefined &&
+            normalizedRaw.user_name === undefined) {
+            normalizedRaw.user_name = normalizedRaw.userName;
+        }
+        if (normalizedRaw.tenantName !== undefined &&
+            normalizedRaw.tenant_name === undefined) {
+            normalizedRaw.tenant_name = normalizedRaw.tenantName;
+        }
         const keys = [
             'path',
             'referrer',
@@ -48,7 +61,7 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
             'city',
         ];
         keys.forEach((key) => {
-            const value = raw?.[key];
+            const value = normalizedRaw?.[key];
             if (value !== undefined && value !== null && value !== '') {
                 filters[key] = value;
             }
@@ -68,7 +81,9 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
         return { operator: match[1], value: match[2] };
     }
     hasSessionFilters(filters) {
-        return ['browser', 'os', 'device', 'country', 'region', 'city'].some((key) => filters[key] !== undefined && filters[key] !== null && filters[key] !== '');
+        return ['browser', 'os', 'device', 'country', 'region', 'city'].some((key) => filters[key] !== undefined &&
+            filters[key] !== null &&
+            filters[key] !== '');
     }
     applyFiltersToQueryBuilder(queryBuilder, filters, options = {}) {
         const eventAlias = options.eventAlias || 'event';
@@ -956,7 +971,13 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
           ${filterConditions}
         GROUP BY DATE_FORMAT(website_event.created_at, '%w'), DATE_FORMAT(website_event.created_at, '%H')
         ORDER BY DATE_FORMAT(website_event.created_at, '%w') ASC, DATE_FORMAT(website_event.created_at, '%H') ASC
-        `, [websiteId, EventTypes_1.EVENT_TYPE.CUSTOM_EVENT, startDate, endDate, ...filterParams]);
+        `, [
+                websiteId,
+                EventTypes_1.EVENT_TYPE.CUSTOM_EVENT,
+                startDate,
+                endDate,
+                ...filterParams,
+            ]);
             const days = [];
             for (let i = 0; i < 7; i++) {
                 days.push([]);
@@ -1363,7 +1384,7 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
         if (userNameFilter) {
             const { operator, value } = this.parseFilterValue(userNameFilter);
             if (value !== undefined && value !== null && value !== '') {
-                const column = 'SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = \'userName\' LIMIT 1';
+                const column = "SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'userName' LIMIT 1";
                 if (operator === 'c') {
                     filterConditions += ` AND (${column}) LIKE ?`;
                     filterParams.push(`%${value}%`);
@@ -1386,7 +1407,7 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
         if (tenantNameFilter) {
             const { operator, value } = this.parseFilterValue(tenantNameFilter);
             if (value !== undefined && value !== null && value !== '') {
-                const column = 'SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = \'tenantName\' LIMIT 1';
+                const column = "SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'tenantName' LIMIT 1";
                 if (operator === 'c') {
                     filterConditions += ` AND (${column}) LIKE ?`;
                     filterParams.push(`%${value}%`);
@@ -1692,9 +1713,7 @@ let WebsitesAnalyticsService = class WebsitesAnalyticsService {
         const countrySelect = includeCountry ? ', session.country as country' : '';
         const countryGroupByInner = includeCountry ? ', session.country' : '';
         const countryGroupByOuter = includeCountry ? ', country' : '';
-        const selectColumn = type === 'language'
-            ? column
-            : `session.${columnMap[type]}`;
+        const selectColumn = type === 'language' ? column : `session.${columnMap[type]}`;
         const query = `
       SELECT
         name,

@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { WebsiteEvent } from '../../entities/website-event.entity';
@@ -24,6 +28,27 @@ export class WebsitesAnalyticsService {
 
   private normalizeFilters(raw: Record<string, any> = {}) {
     const filters: Record<string, any> = {};
+    const normalizedRaw = { ...(raw || {}) };
+
+    if (
+      normalizedRaw.source !== undefined &&
+      normalizedRaw.referrer === undefined
+    ) {
+      normalizedRaw.referrer = normalizedRaw.source;
+    }
+    if (
+      normalizedRaw.userName !== undefined &&
+      normalizedRaw.user_name === undefined
+    ) {
+      normalizedRaw.user_name = normalizedRaw.userName;
+    }
+    if (
+      normalizedRaw.tenantName !== undefined &&
+      normalizedRaw.tenant_name === undefined
+    ) {
+      normalizedRaw.tenant_name = normalizedRaw.tenantName;
+    }
+
     const keys = [
       'path',
       'referrer',
@@ -41,7 +66,7 @@ export class WebsitesAnalyticsService {
     ];
 
     keys.forEach((key) => {
-      const value = raw?.[key];
+      const value = normalizedRaw?.[key];
       if (value !== undefined && value !== null && value !== '') {
         filters[key] = value;
       }
@@ -68,7 +93,10 @@ export class WebsitesAnalyticsService {
 
   private hasSessionFilters(filters: Record<string, any>) {
     return ['browser', 'os', 'device', 'country', 'region', 'city'].some(
-      (key) => filters[key] !== undefined && filters[key] !== null && filters[key] !== '',
+      (key) =>
+        filters[key] !== undefined &&
+        filters[key] !== null &&
+        filters[key] !== '',
     );
   }
 
@@ -492,7 +520,10 @@ export class WebsitesAnalyticsService {
         ORDER BY count DESC
         LIMIT 10
       `;
-      const urlQueryResults = await this.dataSource.query(urlQuerySql, queryParams);
+      const urlQueryResults = await this.dataSource.query(
+        urlQuerySql,
+        queryParams,
+      );
       return urlQueryResults.map((r: any) => ({
         value: r.value,
         count: Number(r.count),
@@ -717,7 +748,7 @@ export class WebsitesAnalyticsService {
   async getWebsiteSession(websiteId: string, sessionId: string) {
     // 先验证session存在且归属正确（防止越权访问）
     const sessionCheck = await this.sessionRepository.findOne({
-      where: { 
+      where: {
         id: sessionId,
         websiteId: websiteId,
       },
@@ -1257,7 +1288,13 @@ export class WebsitesAnalyticsService {
         GROUP BY DATE_FORMAT(website_event.created_at, '%w'), DATE_FORMAT(website_event.created_at, '%H')
         ORDER BY DATE_FORMAT(website_event.created_at, '%w') ASC, DATE_FORMAT(website_event.created_at, '%H') ASC
         `,
-        [websiteId, EVENT_TYPE.CUSTOM_EVENT, startDate, endDate, ...filterParams],
+        [
+          websiteId,
+          EVENT_TYPE.CUSTOM_EVENT,
+          startDate,
+          endDate,
+          ...filterParams,
+        ],
       );
 
       // 格式化为7天x24小时的数组
@@ -1294,7 +1331,7 @@ export class WebsitesAnalyticsService {
   ) {
     // 先验证session存在且归属正确（防止越权访问）
     const sessionCheck = await this.sessionRepository.findOne({
-      where: { 
+      where: {
         id: sessionId,
         websiteId: websiteId,
       },
@@ -1355,7 +1392,7 @@ export class WebsitesAnalyticsService {
   async getSessionData(websiteId: string, sessionId: string) {
     // 先验证session存在且归属正确（防止越权访问）
     const sessionCheck = await this.sessionRepository.findOne({
-      where: { 
+      where: {
         id: sessionId,
         websiteId: websiteId,
       },
@@ -1425,7 +1462,7 @@ export class WebsitesAnalyticsService {
   async getEventData(websiteId: string, eventId: string) {
     // 先验证event存在且归属正确（防止越权访问）
     const eventCheck = await this.websiteEventRepository.findOne({
-      where: { 
+      where: {
         id: eventId,
         websiteId: websiteId,
       },
@@ -1779,7 +1816,7 @@ export class WebsitesAnalyticsService {
       const { operator, value } = this.parseFilterValue(userNameFilter);
       if (value !== undefined && value !== null && value !== '') {
         const column =
-          'SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = \'userName\' LIMIT 1';
+          "SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'userName' LIMIT 1";
         if (operator === 'c') {
           filterConditions += ` AND (${column}) LIKE ?`;
           filterParams.push(`%${value}%`);
@@ -1801,7 +1838,7 @@ export class WebsitesAnalyticsService {
       const { operator, value } = this.parseFilterValue(tenantNameFilter);
       if (value !== undefined && value !== null && value !== '') {
         const column =
-          'SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = \'tenantName\' LIMIT 1';
+          "SELECT sd.string_value FROM session_data sd WHERE sd.session_id = website_event.session_id AND sd.website_id = website_event.website_id AND sd.data_key = 'tenantName' LIMIT 1";
         if (operator === 'c') {
           filterConditions += ` AND (${column}) LIKE ?`;
           filterParams.push(`%${value}%`);
@@ -2197,9 +2234,8 @@ export class WebsitesAnalyticsService {
     const countryGroupByOuter = includeCountry ? ', country' : '';
 
     // 对于language类型，column已经是函数表达式，不需要session.前缀
-    const selectColumn = type === 'language' 
-      ? column 
-      : `session.${columnMap[type]}`;
+    const selectColumn =
+      type === 'language' ? column : `session.${columnMap[type]}`;
 
     const query = `
       SELECT
@@ -2344,29 +2380,30 @@ export class WebsitesAnalyticsService {
       LIMIT ? OFFSET ?
     `;
 
-    const queryParams = type === 'entry' || type === 'exit'
-      ? [
-          websiteId,
-          startDate,
-          endDate,
-          EVENT_TYPE.CUSTOM_EVENT,
-          websiteId,
-          startDate,
-          endDate,
-          EVENT_TYPE.CUSTOM_EVENT,
-          ...filterParams,
-          limit,
-          offset,
-        ]
-      : [
-          websiteId,
-          startDate,
-          endDate,
-          EVENT_TYPE.CUSTOM_EVENT,
-          ...filterParams,
-          limit,
-          offset,
-        ];
+    const queryParams =
+      type === 'entry' || type === 'exit'
+        ? [
+            websiteId,
+            startDate,
+            endDate,
+            EVENT_TYPE.CUSTOM_EVENT,
+            websiteId,
+            startDate,
+            endDate,
+            EVENT_TYPE.CUSTOM_EVENT,
+            ...filterParams,
+            limit,
+            offset,
+          ]
+        : [
+            websiteId,
+            startDate,
+            endDate,
+            EVENT_TYPE.CUSTOM_EVENT,
+            ...filterParams,
+            limit,
+            offset,
+          ];
 
     const results = await this.dataSource.query(query, queryParams);
 
